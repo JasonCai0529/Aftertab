@@ -1,0 +1,207 @@
+rules_version = '2';
+
+// Who can read and write what. The app is only a client: everything that matters is
+// enforced here. Tests for these rules live in tests/rules.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Username claims. Public so sign-up can check availability; holds no private data.
+    match /usernames/{username} {
+      allow get: if true;
+      allow create: if signedIn()
+        && username.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == username;
+      allow update, delete: if false;
+    }
+
+    // Public profiles: only a username and display name.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['username', 'displayName', 'createdAt'])
+        && validDisplayName(request.resource.data.displayName)
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid;
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+        && validDisplayName(request.resource.data.displayName);
+      allow delete: if false;
+    }
+
+    function validDisplayName(name) {
+      return name is string && name.size() >= 1 && name.size() <= 40;
+    }
+
+    match /bills/{billId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participantIds;
+
+      allow create: if signedIn() && validNewBill(request.resource.data);
+
+      // Two kinds of edit, never mixed, and never touching amounts or people:
+      //  - payments: mark one share paid, or undo one. Anyone can do this for their own
+      //    share; the person who added the bill can do it for anyone (e.g. paid in cash).
+      //  - details: the person who added the bill can fix its title, category or date.
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participantIds
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paid'])
+            && (validPaidChange(resource.data, request.resource.data)
+                || validUnpaidChange(resource.data, request.resource.data)))
+          || (resource.data.createdBy == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['title', 'category', 'date', 'updatedAt'])
+            && request.resource.data.updatedAt == request.time
+            && validDetails(request.resource.data))
+        );
+
+      allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+    }
+
+    function validDetails(bill) {
+      return bill.title is string && bill.title.size() >= 1 && bill.title.size() <= 80
+        && bill.category in ['food', 'housing', 'transportation', 'entertainment',
+            'supplies', 'personal', 'other']
+        && bill.date is string && bill.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function validNewBill(bill) {
+      return bill.keys().hasOnly(['title', 'category', 'date', 'totalCents', 'createdBy',
+            'createdByName', 'participantIds', 'shares', 'paid', 'createdAt'])
+        && bill.keys().hasAll(['title', 'category', 'date', 'totalCents', 'createdBy',
+            'createdByName', 'participantIds', 'shares', 'paid', 'createdAt'])
+        && bill.createdBy == request.auth.uid
+        && validDetails(bill)
+        && validDisplayName(bill.createdByName)
+        && bill.totalCents is int && bill.totalCents > 0 && bill.totalCents <= 10000000
+        && bill.participantIds is list
+        && bill.participantIds.size() >= 2 && bill.participantIds.size() <= 20
+        && bill.participantIds.toSet().size() == bill.participantIds.size()
+        && bill.participantIds[0] == request.auth.uid
+        && bill.shares is map
+        && bill.shares.keys().hasOnly(bill.participantIds)
+        && bill.shares.keys().hasAll(bill.participantIds)
+        && shareOk(bill, 0)
+        && shareOk(bill, 1)
+        && shareOk(bill, 2)
+        && shareOk(bill, 3)
+        && shareOk(bill, 4)
+        && shareOk(bill, 5)
+        && shareOk(bill, 6)
+        && shareOk(bill, 7)
+        && shareOk(bill, 8)
+        && shareOk(bill, 9)
+        && shareOk(bill, 10)
+        && shareOk(bill, 11)
+        && shareOk(bill, 12)
+        && shareOk(bill, 13)
+        && shareOk(bill, 14)
+        && shareOk(bill, 15)
+        && shareOk(bill, 16)
+        && shareOk(bill, 17)
+        && shareOk(bill, 18)
+        && shareOk(bill, 19)
+        && bill.totalCents == sharesTotal(bill)
+        && bill.paid.keys().hasOnly([request.auth.uid])
+        && bill.paid[request.auth.uid] == request.time
+        && bill.createdAt == request.time;
+    }
+
+    // Rules have no loops, so each of the (at most 20) people is checked by position.
+    function shareOk(bill, i) {
+      return bill.participantIds.size() <= i || validShare(bill.shares[bill.participantIds[i]]);
+    }
+
+    function validShare(share) {
+      return share is map
+        && share.keys().hasOnly(['name', 'username', 'amountCents'])
+        && share.name is string && share.name.size() <= 40
+        && share.username is string && share.username.size() <= 20
+        && share.amountCents is int && share.amountCents > 0;
+    }
+
+    function amountAt(bill, i) {
+      return bill.participantIds.size() > i ? bill.shares[bill.participantIds[i]].amountCents : 0;
+    }
+
+    // The shares must add up to the total exactly.
+    function sharesTotal(bill) {
+      return amountAt(bill, 0)
+          + amountAt(bill, 1)
+          + amountAt(bill, 2)
+          + amountAt(bill, 3)
+          + amountAt(bill, 4)
+          + amountAt(bill, 5)
+          + amountAt(bill, 6)
+          + amountAt(bill, 7)
+          + amountAt(bill, 8)
+          + amountAt(bill, 9)
+          + amountAt(bill, 10)
+          + amountAt(bill, 11)
+          + amountAt(bill, 12)
+          + amountAt(bill, 13)
+          + amountAt(bill, 14)
+          + amountAt(bill, 15)
+          + amountAt(bill, 16)
+          + amountAt(bill, 17)
+          + amountAt(bill, 18)
+          + amountAt(bill, 19);
+    }
+
+    function validPaidChange(before, after) {
+      let change = after.paid.diff(before.paid);
+      return change.removedKeys().size() == 0
+        && change.changedKeys().size() == 0
+        && change.addedKeys().size() == 1
+        && change.addedKeys().hasOnly(before.participantIds)
+        && paidStampOk(before, after, change, 0)
+        && paidStampOk(before, after, change, 1)
+        && paidStampOk(before, after, change, 2)
+        && paidStampOk(before, after, change, 3)
+        && paidStampOk(before, after, change, 4)
+        && paidStampOk(before, after, change, 5)
+        && paidStampOk(before, after, change, 6)
+        && paidStampOk(before, after, change, 7)
+        && paidStampOk(before, after, change, 8)
+        && paidStampOk(before, after, change, 9)
+        && paidStampOk(before, after, change, 10)
+        && paidStampOk(before, after, change, 11)
+        && paidStampOk(before, after, change, 12)
+        && paidStampOk(before, after, change, 13)
+        && paidStampOk(before, after, change, 14)
+        && paidStampOk(before, after, change, 15)
+        && paidStampOk(before, after, change, 16)
+        && paidStampOk(before, after, change, 17)
+        && paidStampOk(before, after, change, 18)
+        && paidStampOk(before, after, change, 19)
+        && (before.createdBy == request.auth.uid
+            || change.addedKeys().hasOnly([request.auth.uid]));
+    }
+
+    // The new payment's time must come from the server. Sets can't be indexed in rules,
+    // so look for the added key by position among the bill's people.
+    function paidStampOk(before, after, change, i) {
+      return before.participantIds.size() <= i
+        || !(before.participantIds[i] in change.addedKeys())
+        || after.paid[before.participantIds[i]] == request.time;
+    }
+
+    // Undo a payment marked by mistake. The creator's own share can't be unpaid.
+    function validUnpaidChange(before, after) {
+      let change = after.paid.diff(before.paid);
+      return change.addedKeys().size() == 0
+        && change.changedKeys().size() == 0
+        && change.removedKeys().size() == 1
+        && !change.removedKeys().hasAny([before.createdBy])
+        && (before.createdBy == request.auth.uid
+            || change.removedKeys().hasOnly([request.auth.uid]));
+    }
+  }
+}

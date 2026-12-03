@@ -1,0 +1,63 @@
+import { categoryById } from "../config";
+import { hasPaid, paidCount } from "../lib/bills";
+import type { Bill } from "../lib/types";
+import type { CSSProperties } from "react";
+
+export function CategoryDot({ category }: { category: string }) {
+  const cat = categoryById(category);
+  return <span className="cat-dot" style={{ "--cat": `var(--cat-${cat.id})` } as CSSProperties} />;
+}
+
+/** One segment per person, sized by their share, filled once they've paid. */
+export function SplitBar({ bill }: { bill: Pick<Bill, "participantIds" | "paid" | "shares" | "createdBy"> }) {
+  const n = bill.participantIds.length;
+  return (
+    <span className="split-bar" role="img" aria-label={`${paidCount(bill)} of ${n} paid`}>
+      {bill.participantIds.map((id) => (
+        <span
+          key={id}
+          className={`split-seg${hasPaid(bill, id) ? " is-paid" : ""}`}
+          style={{ flexGrow: Math.max(bill.shares[id]?.amountCents ?? 0, 1) }}
+        />
+      ))}
+    </span>
+  );
+}
+
+export function Loading({ message = "Loading your bills…" }: { message?: string }) {
+  return (
+    <p className="loading" role="status">
+      {message}
+    </p>
+  );
+}
+
+export function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M7 3h18v26l-3-2-3 2-3-2-3 2-3-2-3 2z" fill="currentColor" />
+      <path d="M16 7v15" stroke="var(--paper)" strokeWidth="2" strokeDasharray="2.2 2.2" />
+    </svg>
+  );
+}
+
+export function Avatar({ name, size = "small" }: { name: string; size?: "small" | "large" }) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+  // A stable hue per name, so the same person always gets the same color.
+  let hash = 0;
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return (
+    <span
+      className={`avatar avatar-${size}`}
+      style={{ "--hue": Math.abs(hash) % 360 } as CSSProperties}
+      aria-hidden="true"
+    >
+      {initials || "?"}
+    </span>
+  );
+}

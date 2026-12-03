@@ -1,0 +1,197 @@
+// Clicks through the whole app with three people, each in their own browser window.
+// Run with `npm run test:e2e` (starts the emulators and a dev server).
+
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+const run = Date.now().toString(36).slice(-5);
+
+interface User {
+  name: string;
+  username: string;
+  page: Page;
+}
+
+async function signUp(browser: Browser, name: string): Promise<User> {
+  const page = await (await browser.newContext()).newPage();
+  const username = `${name.toLowerCase()}_${run}`;
+  page.on("pageerror", (err) => {
+    throw err;
+  });
+  page.on("console", (msg) => {
+    if (msg.type() === "error" || msg.type() === "warning") console.log(`[${name}] ${msg.type()}: ${msg.text()}`);
+  });
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/signin/);
+  await page.getByRole("tab", { name: "Create account" }).click();
+  await page.getByLabel("Your name").fill(name);
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Email").fill(`${username}@test.dev`);
+  await page.getByLabel("Password").fill("password123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(`Hi, ${name}`)).toBeVisible();
+  return { name, username, page };
+}
+
+async function addPerson(page: Page, who: User) {
+  await page.getByPlaceholder("Add someone by username").fill(who.username);
+  await page.getByRole("option", { name: new RegExp(who.username) }).click();
+}
+
+test("splitting, paying, undoing, editing and settling up", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const maya = await signUp(browser, "Maya");
+  const theo = await signUp(browser, "Theo");
+  const sam = await signUp(browser, "Sam");
+
+  // ---- Maya adds a bill split three ways. Cents are never lost. ----
+  const m = maya.page;
+  await m.getByRole("link", { name: "New bill" }).first().click();
+  await m.getByLabel("What was it for?").fill("Friday dinner <img src=x onerror=alert(1)>");
+  await m.getByLabel("Total").fill("86.41");
+  await addPerson(m, theo);
+  await addPerson(m, sam);
+  await expect(m.locator("#split-note")).toHaveText("$28.80 to $28.81 each");
+  const preview = m.locator(".preview");
+  await expect(preview.getByText("$86.41")).toBeVisible();
+  await m.getByRole("button", { name: "Add bill" }).click();
+
+  await expect(m).toHaveURL(/\/bills\/[\w-]+$/);
+  const billUrl = new URL(m.url()).pathname;
+  // Markup in a title shows up as text, not as an element.
+  await expect(m.getByRole("heading", { name: "Friday dinner <img src=x onerror=alert(1)>" })).toBeVisible();
+  await expect(m.locator(".receipt img")).toHaveCount(0);
+  await expect(m.getByText("1 of 3 paid")).toBeVisible();
+
+  // ---- Theo sees it under To pay and pays; Maya's open page updates live. ----
+  const t = theo.page;
+  await t.reload();
+  const toPay = t.locator("section", { has: t.getByRole("heading", { name: "To pay" }) });
+  await expect(toPay.getByText("$28.80")).toBeVisible();
+  await expect(t.getByRole("heading", { name: "You owe $28.80" })).toBeVisible();
+  await toPay.getByRole("link", { name: /Friday dinner/ }).click();
+  await t.getByRole("button", { name: "I paid my share" }).click();
+  await expect(t.getByText("Your share is marked paid.")).toBeVisible();
+  await expect(m.getByText("2 of 3 paid")).toBeVisible();
+
+  // ---- Maya marks Sam paid (cash), then undoes it. ----
+  await m.getByRole("button", { name: "Mark Sam paid" }).click();
+  await expect(m.getByText("3 of 3 paid")).toBeVisible();
+  const samLine = m.locator(".receipt-line", { hasText: "Sam" });
+  await samLine.getByRole("button", { name: "Undo" }).click();
+  await m.getByRole("dialog").getByRole("button", { name: "Mark unpaid" }).click();
+  await expect(m.getByText("2 of 3 paid")).toBeVisible();
+
+  // Theo can't mark Sam, and can't edit or delete Maya's bill.
+  await expect(t.getByRole("button", { name: "Mark Sam paid" })).toHaveCount(0);
+  await expect(t.getByRole("link", { name: "Edit details" })).toHaveCount(0);
+
+  // ---- Maya fixes the title. ----
+  await m.getByRole("link", { name: "Edit details" }).click();
+  await m.getByLabel("What was it for?").fill("Friday dinner at Lula's");
+  await m.getByRole("radio", { name: "Entertainment" }).check();
+  await m.getByRole("button", { name: "Save changes" }).click();
+  await expect(m.getByRole("heading", { name: "Friday dinner at Lula's" })).toBeVisible();
+  await expect(m.getByText("Entertainment", { exact: true })).toBeVisible();
+  await expect(t.getByRole("heading", { name: "Friday dinner at Lula's" })).toBeVisible(); // live for Theo too
+
+  // ---- Theo adds groceries with custom amounts. ----
+  await t.goto("/new");
+  await t.getByLabel("What was it for?").fill("Groceries");
+  await t.getByLabel("Total").fill("50");
+  await t.getByRole("button", { name: /Add Maya/ }).click(); // recent people
+  await t.getByRole("radio", { name: "Custom amounts" }).check();
+  await expect(t.getByLabel("Maya's share")).toHaveValue("25.00");
+  await t.getByLabel("Maya's share").fill("30");
+  await expect(t.locator("#split-note")).toHaveText("$5.00 over the total");
+  await t.getByRole("button", { name: "Add bill" }).click();
+  await expect(t.getByRole("alert")).toHaveText("Shares are $5.00 over the total.");
+  await t.getByLabel("Theo's share").fill("20");
+  await t.getByRole("button", { name: "Add bill" }).click();
+  await expect(t.getByText("1 of 2 paid")).toBeVisible();
+
+  // ---- Maya's balance with Theo: he paid dinner, she owes $30 for groceries. Settle up. ----
+  await m.getByRole("link", { name: "People" }).click();
+  await expect(m.getByRole("link", { name: /Theo.*You owe Theo \$30\.00/ })).toBeVisible();
+  await expect(m.getByRole("link", { name: /Sam.*Sam owes you \$28\.80/ })).toBeVisible();
+  await m.getByRole("link", { name: /Theo/ }).click();
+  await m.getByRole("button", { name: "Settle up" }).click();
+  const dialog = m.getByRole("dialog");
+  await expect(dialog.getByText("You paid Theo $30.00")).toBeVisible();
+  await dialog.getByRole("button", { name: "Settle up" }).click();
+  await expect(m.getByText("Settled up", { exact: true })).toBeVisible();
+  await t.goto("/");
+  await expect(t.getByRole("heading", { name: "You're all settled up" })).toBeVisible();
+
+  // ---- Search on the Bills page. ----
+  await m.goto("/bills");
+  await m.getByRole("searchbox", { name: "Search bills" }).fill("groceries");
+  await expect(m.locator(".bill-row")).toHaveCount(1);
+  await m.getByRole("searchbox", { name: "Search bills" }).fill("sam lula");
+  await expect(m.locator(".bill-row")).toHaveCount(1);
+  await m.getByRole("searchbox", { name: "Search bills" }).fill("nothing like this");
+  await expect(m.getByText('No bills match "nothing like this".')).toBeVisible();
+
+  // ---- Sam renames himself in Settings; Maya sees the new name. ----
+  const s = sam.page;
+  await s.getByRole("link", { name: /Settings for Sam/ }).click();
+  await s.getByLabel("Display name").fill("Samuel");
+  await s.getByRole("button", { name: "Save name" }).click();
+  await expect(s.getByText("Name updated.", { exact: false })).toBeVisible();
+  await m.goto(billUrl);
+  await expect(m.locator(".receipt-line", { hasText: "Samuel" })).toBeVisible();
+
+  // ---- People outside a bill can't open it. ----
+  const priya = await signUp(browser, "Priya");
+  await priya.page.goto(billUrl);
+  await expect(priya.page.getByRole("heading", { name: "Bill not found" })).toBeVisible();
+
+  // ---- Maya deletes the dinner. ----
+  await m.getByRole("button", { name: "Delete bill" }).click();
+  await m.getByRole("dialog").getByRole("button", { name: "Delete bill" }).click();
+  await expect(m).toHaveURL(/\/bills$/);
+  await expect(m.getByText("Friday dinner at Lula's")).toHaveCount(0);
+
+  // ---- Signing out goes back to the sign-in page and stays there. ----
+  await s.getByRole("button", { name: "Sign out" }).click();
+  await expect(s).toHaveURL(/\/signin/);
+  await s.goto("/people");
+  await expect(s).toHaveURL(/\/signin\?next=%2Fpeople/);
+});
+
+test("signing in and forgotten passwords", async ({ browser }) => {
+  const { page, username } = await signUp(browser, "Ada");
+  await page.getByRole("link", { name: /Settings for Ada/ }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/signin/);
+
+  await page.getByLabel("Email").fill(`${username}@test.dev`);
+  await page.getByLabel("Password").fill("wrong-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toHaveText("That email and password don't match an account.");
+
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await expect(page.getByText(/a reset link is on its way/)).toBeVisible();
+
+  await page.getByLabel("Password").fill("password123");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("Hi, Ada")).toBeVisible();
+
+  // Changing the password needs the current one.
+  await page.getByRole("link", { name: /Settings for Ada/ }).click();
+  await page.getByLabel("Current password").fill("not-it");
+  await page.getByLabel("New password").fill("newpassword456");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Your current password isn't right.");
+  await page.getByLabel("Current password").fill("password123");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("Password changed.")).toBeVisible();
+
+  // A deep link survives signing in.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/signin$/);
+  await page.goto("/people");
+  await page.getByLabel("Email").fill(`${username}@test.dev`);
+  await page.getByLabel("Password").fill("newpassword456");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "People" })).toBeVisible();
+});
