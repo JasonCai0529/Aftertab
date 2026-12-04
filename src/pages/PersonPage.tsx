@@ -12,26 +12,29 @@ import { BillList } from "../components/BillList";
 import { Avatar, Loading } from "../components/bits";
 import { useConfirm } from "../components/ConfirmDialog";
 import { usePageTitle } from "../lib/usePageTitle";
-import { balanceText, useAddFriend, useRemoveFriend } from "./PeoplePage";
+import { balanceText, RequestButton, useFriendRequests, useRemoveFriend } from "./PeoplePage";
 
 export function PersonPage() {
   const { uid: otherId = "" } = useParams();
   const { uid } = useProfile();
   const { bills, loaded } = useBills();
-  const { friends, loaded: friendsLoaded } = useFriends();
+  const { friends, loaded: friendsLoaded, statusOf, incoming, outgoing } = useFriends();
   const toast = useToast();
   const [confirm, dialog] = useConfirm();
   const [removeFriend, removeDialog] = useRemoveFriend();
-  const addFriend = useAddFriend();
+  const requests = useFriendRequests();
   const [busy, setBusy] = useState(false);
   const friend = friends.find((f) => f.uid === otherId);
-  // A friend you haven't split anything with yet has an empty balance.
+  const sent = outgoing.find((r) => r.to.uid === otherId);
+  const received = incoming.find((r) => r.from.uid === otherId);
+  // A friend, or someone with a request either way, may not share any bills yet.
+  const known = friend ?? received?.from ?? sent?.to;
   const person =
     balancesFor(bills, uid).find((p) => p.uid === otherId) ??
-    (friend && {
-      uid: friend.uid,
-      name: friend.displayName,
-      username: friend.username,
+    (known && {
+      uid: known.uid,
+      name: known.displayName,
+      username: known.username,
       theyOwe: 0,
       youOwe: 0,
       net: 0,
@@ -45,7 +48,7 @@ export function PersonPage() {
     return (
       <section className="panel narrow">
         <h1>Person not found</h1>
-        <p className="empty">They're not on your friends list, and you don't share any bills.</p>
+        <p className="empty">They're not on your friends list, and you don't share any bills or friend requests.</p>
         <Link className="button" to="/people">
           Back to people
         </Link>
@@ -124,14 +127,10 @@ export function PersonPage() {
               New bill with {first}
             </Link>
           ) : (
-            <button
-              className="button"
-              onClick={() =>
-                void addFriend({ uid: person.uid, username: person.username, displayName: person.name })
-              }
-            >
-              Add {first} as a friend
-            </button>
+            <RequestButton
+              className={open > 0 ? "button" : "button primary"}
+              person={{ uid: person.uid, username: person.username, displayName: person.name }}
+            />
           )}
         </div>
         <p className="friend-status">
@@ -140,6 +139,20 @@ export function PersonPage() {
               {first} is on your friends list.{" "}
               <button className="link-button" onClick={() => void removeFriend(friend)}>
                 Remove friend
+              </button>
+            </>
+          ) : statusOf(otherId) === "received" && received ? (
+            <>
+              {first} sent you a friend request.{" "}
+              <button className="link-button" onClick={() => void requests.decline(received)}>
+                Decline
+              </button>
+            </>
+          ) : statusOf(otherId) === "sent" && sent ? (
+            <>
+              You've sent {first} a friend request. Once they accept, you can add bills together.{" "}
+              <button className="link-button" onClick={() => void requests.cancel(sent)}>
+                Cancel request
               </button>
             </>
           ) : (

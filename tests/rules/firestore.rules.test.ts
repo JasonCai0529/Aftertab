@@ -22,7 +22,7 @@ import {
   writeBatch,
   type Firestore,
 } from "firebase/firestore";
-import { afterAll, beforeAll, beforeEach, describe, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 
 let env: RulesTestEnvironment;
 
@@ -114,31 +114,184 @@ describe("profiles and usernames", () => {
   });
 });
 
-describe("friends lists", () => {
-  const friend = (id: string) => ({ username: id, name: id, addedAt: serverTimestamp() });
-  const add = (db: Firestore, owner: string, id: string) =>
-    setDoc(doc(db, "friends", owner), { ids: { [id]: friend(id) } }, { merge: true });
+describe("friends", () => {
+  const entry = (id: string) => ({ username: id, name: id, addedAt: serverTimestamp() });
+  const reqId = (from: string, to: string) => `${from}_${to}`;
 
-  test("you can add and remove your own friends", async () => {
-    const db = as("maya");
-    await assertSucceeds(add(db, "maya", "theo"));
-    await assertSucceeds(add(db, "maya", "sam"));
-    await assertSucceeds(updateDoc(doc(db, "friends", "maya"), { "ids.theo": deleteField() }));
-    await assertSucceeds(getDoc(doc(db, "friends", "maya")));
+  /** Profiles, so requests can be sent between these people. */
+  async function seedUsers(...uids: string[]) {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore() as unknown as Firestore;
+      for (const uid of uids)
+        await setDoc(doc(db, "users", uid), { username: uid, displayName: uid, createdAt: new Date() });
+    });
+  }
+
+  const request = (db: Firestore, from: string, to: string, overrides: Record<string, unknown> = {}) =>
+    setDoc(doc(db, "friendRequests", reqId(from, to)), {
+      from,
+      to,
+      fromName: from,
+      fromUsername: from,
+      toName: to,
+      toUsername: to,
+      createdAt: serverTimestamp(),
+      ...overrides,
+    });
+
+  /** What the app does when `me` accepts `from`'s request. */
+  function accept(db: Firestore, me: string, from: string) {
+    const batch = writeBatch(db);
+    batch.set(doc(db, "friends", me), { ids: { [from]: entry(from) }, acceptedFrom: from }, { merge: true });
+    batch.set(doc(db, "friends", from), { ids: { [me]: entry(me) } }, { merge: true });
+    batch.delete(doc(db, "friendRequests", reqId(from, me)));
+    return batch.commit();
+  }
+
+  /** What the app does when `me` removes `friend`: off both lists. */
+  function unfriend(db: Firestore, me: string, friend: string) {
+    const batch = writeBatch(db);
+    batch.update(doc(db, "friends", me), { [`ids.${friend}`]: deleteField() });
+    batch.set(doc(db, "friends", friend), { ids: { [me]: deleteField() } }, { merge: true });
+    return batch.commit();
+  }
+
+  /** Who's on someone's list, read bypassing the rules. */
+  async function ids(uid: string) {
+    let found: string[] = [];
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const snap = await getDoc(doc(ctx.firestore() as unknown as Firestore, "friends", uid));
+      found = Object.keys(snap.data()?.ids ?? {}).sort();
+    });
+    return found;
+  }
+
+  beforeEach(() => seedUsers("maya", "theo", "sam"));
+
+  test("a request, once accepted, puts each person on the other's list", async () => {
+    await assertSucceeds(request(as("maya"), "maya", "theo"));
+    await assertSucceeds(accept(as("theo"), "theo", "maya"));
+    expect(await ids("maya")).toEqual(["theo"]);
+    expect(await ids("theo")).toEqual(["maya"]);
+    // The request is gone, and can't be accepted twice.
+    await assertFails(getDoc(doc(as("theo"), "friendRequests", reqId("maya", "theo"))));
+  });
+
+  test("accepting works when both of you already have friends", async () => {
+    await seedFriends("maya", ["sam"]);
+    await seedFriends("theo", ["sam"]);
+    await request(as("maya"), "maya", "theo");
+    await assertSucceeds(accept(as("theo"), "theo", "maya"));
+    expect(await ids("maya")).toEqual(["sam", "theo"]);
+    expect(await ids("theo")).toEqual(["maya", "sam"]);
+  });
+
+  test("nobody gets on a list without a request from its owner", async () => {
+    // Adding someone to your own list without their request.
+    await assertFails(setDoc(doc(as("maya"), "friends", "maya"), { ids: { theo: entry("theo") } }));
+    await assertFails(
+      setDoc(doc(as("maya"), "friends", "maya"), { ids: { theo: entry("theo") }, acceptedFrom: "theo" })
+    );
+    // Adding yourself to someone else's list.
+    await assertFails(setDoc(doc(as("maya"), "friends", "theo"), { ids: { maya: entry("maya") } }, { merge: true }));
+    // Accepting your own request.
+    await request(as("maya"), "maya", "theo");
+    await assertFails(accept(as("maya"), "maya", "theo"));
+  });
+
+  test("accepting adds exactly the person who asked", async () => {
+    await request(as("maya"), "maya", "theo");
+    // Sneaking someone else in alongside.
+    await assertFails(
+      setDoc(doc(as("theo"), "friends", "theo"), {
+        ids: { maya: entry("maya"), sam: entry("sam") },
+        acceptedFrom: "maya",
+      })
+    );
+    await assertFails(setDoc(doc(as("theo"), "friends", "theo"), { ids: { sam: entry("sam") }, acceptedFrom: "maya" }));
+    // Writing anything but yourself into the asker's list.
+    await assertFails(setDoc(doc(as("theo"), "friends", "maya"), { ids: { sam: entry("sam") } }, { merge: true }));
+    await assertFails(
+      setDoc(
+        doc(as("theo"), "friends", "maya"),
+        { ids: { theo: entry("theo") }, acceptedFrom: "theo" },
+        { merge: true }
+      )
+    );
+  });
+
+  test("you can't change someone else's list beyond your own entry", async () => {
+    await seedFriends("maya", ["theo", "sam"]);
+    await assertFails(updateDoc(doc(as("theo"), "friends", "maya"), { "ids.sam": deleteField() }));
+    await assertFails(updateDoc(doc(as("theo"), "friends", "maya"), { "ids.theo.name": "Boss" }));
+    await assertFails(deleteDoc(doc(as("theo"), "friends", "maya")));
+  });
+
+  test("removing a friend takes you off each other's lists", async () => {
+    await request(as("maya"), "maya", "theo");
+    await accept(as("theo"), "theo", "maya");
+    await assertSucceeds(unfriend(as("maya"), "maya", "theo"));
+    expect(await ids("maya")).toEqual([]);
+    expect(await ids("theo")).toEqual([]);
+    // Even if they had no list of their own (from before friendship went both ways).
+    await seedFriends("sam", ["maya"]);
+    await assertSucceeds(unfriend(as("sam"), "sam", "maya"));
+    expect(await ids("sam")).toEqual([]);
   });
 
   test("your friends list is private", async () => {
     await seedFriends("maya", ["theo"]);
+    await assertSucceeds(getDoc(doc(as("maya"), "friends", "maya")));
     await assertFails(getDoc(doc(as("theo"), "friends", "maya")));
-    await assertFails(add(as("theo"), "maya", "theo"));
-    await assertFails(deleteDoc(doc(as("theo"), "friends", "maya")));
     await assertFails(getDoc(doc(anon(), "friends", "maya")));
   });
 
   test("you can't befriend yourself or store anything else", async () => {
-    await assertFails(add(as("maya"), "maya", "maya"));
+    await assertFails(setDoc(doc(as("maya"), "friends", "maya"), { ids: { maya: entry("maya") } }));
     await assertFails(setDoc(doc(as("maya"), "friends", "maya"), { ids: {}, extra: true }));
     await assertFails(setDoc(doc(as("maya"), "friends", "maya"), { ids: ["theo"] }));
+    await assertFails(request(as("maya"), "maya", "maya"));
+  });
+
+  test("requests are sent as yourself, with your real name, to someone real", async () => {
+    await assertSucceeds(request(as("maya"), "maya", "theo"));
+    await assertFails(request(as("maya"), "theo", "sam")); // as someone else
+    await assertFails(request(as("maya"), "maya", "sam", { fromName: "Theo" }));
+    await assertFails(request(as("maya"), "maya", "sam", { fromUsername: "theo" }));
+    await assertFails(request(as("maya"), "maya", "ghost"));
+    await assertFails(request(as("maya"), "maya", "sam", { createdAt: new Date(0) }));
+    await assertFails(request(as("maya"), "maya", "sam", { note: "hi" }));
+    await assertFails(
+      setDoc(doc(as("maya"), "friendRequests", "maya_theo2"), {
+        from: "maya",
+        to: "sam",
+        fromName: "maya",
+        fromUsername: "maya",
+        toName: "sam",
+        toUsername: "sam",
+        createdAt: serverTimestamp(),
+      })
+    ); // the id has to match
+    await assertFails(updateDoc(doc(as("maya"), "friendRequests", reqId("maya", "theo")), { toName: "x" }));
+  });
+
+  test("only the two people can see a request, and either can delete it", async () => {
+    await request(as("maya"), "maya", "theo");
+    await request(as("sam"), "sam", "theo");
+    const theo = as("theo");
+    await assertSucceeds(getDocs(query(collection(theo, "friendRequests"), where("to", "==", "theo"))));
+    await assertSucceeds(getDocs(query(collection(as("maya"), "friendRequests"), where("from", "==", "maya"))));
+    await assertFails(getDocs(query(collection(as("sam"), "friendRequests"), where("to", "==", "theo"))));
+    await assertFails(getDoc(doc(as("sam"), "friendRequests", reqId("maya", "theo"))));
+    await assertFails(deleteDoc(doc(as("sam"), "friendRequests", reqId("maya", "theo"))));
+    await assertSucceeds(deleteDoc(doc(theo, "friendRequests", reqId("maya", "theo")))); // decline
+    await assertSucceeds(deleteDoc(doc(as("sam"), "friendRequests", reqId("sam", "theo")))); // cancel
+  });
+
+  test("a declined or cancelled request can't be accepted", async () => {
+    await request(as("maya"), "maya", "theo");
+    await deleteDoc(doc(as("theo"), "friendRequests", reqId("maya", "theo")));
+    await assertFails(accept(as("theo"), "theo", "maya"));
   });
 });
 

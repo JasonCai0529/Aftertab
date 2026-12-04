@@ -9,14 +9,14 @@ Add a bill once (dinner, rent, a road-trip gas fill-up), choose who's in on it, 
 - **Even or custom splits.** Money is handled in integer cents, so $10.00 split three ways is $3.34 / $3.33 / $3.33, never $9.99.
 - **Live updates.** When someone pays, everyone looking at the bill sees it immediately.
 - **Overview** of what you owe, what you're owed, and your share of spending by category.
-- **Friends.** Find people by username and add them as friends; you can only split bills with friends. When adding a bill, pick people from a dropdown of your friends in alphabetical order, or type to filter it. Friends can be removed at any time; bills you already share are unaffected.
+- **Friends.** Find people by username and send them a friend request. Once they accept, you're on each other's friends lists, and you can only split bills with friends. Requests waiting for you show up on the People page, with a count in the menu; you can accept, decline, or cancel ones you sent. When adding a bill, pick people from a dropdown of your friends in alphabetical order, or type to filter it. Removing a friend takes you off each other's lists; bills you already share are unaffected.
 - **Tags** group bills, like "Hawaii trip" or "Chicago day tour". Each tag has a page with everything spent under it, your share, what's still owed, and a category breakdown.
 - **People.** Your balance with each person, the bills open between you, and **Settle up** to clear them all in one step.
 - **Fix mistakes.** Undo a payment marked by accident; edit a bill's title, category or date.
 - **Search** bills by title, person, category, tag, amount (`$12.50`, `>50`, `20-40`) or date (`march`, `2026`). `@name` and `#tag` narrow it to people or tags, and quotes keep a phrase together. Accents and case don't matter, and each result shows why it matched. Filter by status (to pay, waiting on others, done) and by who added the bill (you or others).
 - **Settings:** change your display name (it updates on every bill), password, and light/dark theme.
 - **Works offline.** Bills are cached on the device; changes made offline sync when you reconnect.
-- **Server-enforced security.** Firestore rules let people read only bills they're on, only allow new bills among the creator's friends, check that shares add up to the total, let you mark or undo only your own share (the person who added the bill can do it for anyone), and never allow amounts or people to change after the fact.
+- **Server-enforced security.** Firestore rules let people read only bills they're on, only allow new bills among the creator's friends, only let someone onto your friends list by accepting their request, check that shares add up to the total, let you mark or undo only your own share (the person who added the bill can do it for anyone), and never allow amounts or people to change after the fact.
 
 ## Tech
 

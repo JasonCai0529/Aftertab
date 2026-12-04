@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { APP_NAME } from "../config";
 import { useProfile } from "../state/session";
 import { useBills } from "../state/bills";
+import { useFriends } from "../state/friends";
 import { Avatar, BrandMark } from "./bits";
 
 function useOnline() {
@@ -22,6 +23,7 @@ function useOnline() {
 export function Layout() {
   const profile = useProfile();
   const { fromCache, loaded } = useBills();
+  const { incoming } = useFriends();
   const online = useOnline();
   const location = useLocation();
   const main = useRef<HTMLElement>(null);
@@ -48,7 +50,15 @@ export function Layout() {
               Overview
             </NavLink>
             <NavLink to="/bills">Bills</NavLink>
-            <NavLink to="/people">People</NavLink>
+            <NavLink to="/people">
+              People
+              {incoming.length > 0 && (
+                <span className="nav-badge">
+                  {incoming.length}
+                  <span className="visually-hidden"> new friend {incoming.length === 1 ? "request" : "requests"}</span>
+                </span>
+              )}
+            </NavLink>
             <NavLink to="/tags">Tags</NavLink>
             <Link to="/new" className="button primary small">
               New bill

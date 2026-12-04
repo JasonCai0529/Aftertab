@@ -32,12 +32,20 @@ async function signUp(browser: Browser, name: string): Promise<User> {
   return { name, username, page };
 }
 
-/** From the People page: find someone by username and add them as a friend. */
-async function addFriend(page: Page, who: User) {
-  await page.goto("/people");
-  await page.getByRole("combobox", { name: "Find people by username" }).fill(who.username);
-  await page.getByRole("option", { name: new RegExp(who.username) }).click();
-  await expect(page.getByText(`${who.name} is now on your friends list.`)).toBeVisible();
+/** From the People page: find someone by username and send them a friend request. */
+async function sendRequest(from: User, to: User) {
+  await from.page.goto("/people");
+  await from.page.getByRole("combobox", { name: "Find people by username" }).fill(to.username);
+  await from.page.getByRole("option", { name: new RegExp(to.username) }).click();
+  await expect(from.page.getByText(`Friend request sent to ${to.name}.`)).toBeVisible();
+}
+
+/** `a` sends `b` a friend request, and `b` accepts it. */
+async function befriend(a: User, b: User) {
+  await sendRequest(a, b);
+  await b.page.goto("/people");
+  await b.page.getByRole("button", { name: `Accept ${a.name}'s friend request` }).click();
+  await expect(b.page.getByText(`You and ${a.name} are now friends.`)).toBeVisible();
 }
 
 /** On the new-bill form: pick a friend from the dropdown. */
@@ -56,8 +64,9 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
   const m = maya.page;
   await m.goto("/new");
   await expect(m.getByText("You can split bills with your friends.")).toBeVisible();
-  await addFriend(m, theo);
-  await addFriend(m, sam);
+  await befriend(maya, theo);
+  await befriend(maya, sam);
+  await m.goto("/people");
   const friendsPanel = m.locator("section", { has: m.getByRole("heading", { name: /Friends/ }) });
   await expect(friendsPanel.locator(".person-row-name")).toHaveText(["Sam", "Theo"]); // alphabetical
 
@@ -88,7 +97,7 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
 
   // ---- Theo sees it under To pay and pays; Maya's open page updates live. ----
   const t = theo.page;
-  await t.reload();
+  await t.goto("/");
   const toPay = t.locator("section", { has: t.getByRole("heading", { name: "To pay" }) });
   await expect(toPay.getByText("$28.80")).toBeVisible();
   await expect(t.getByRole("heading", { name: "You owe $28.80" })).toBeVisible();
@@ -118,8 +127,7 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
   await expect(m.getByText("Entertainment", { exact: true })).toBeVisible();
   await expect(t.getByRole("heading", { name: "Friday dinner at Lula's" })).toBeVisible(); // live for Theo too
 
-  // ---- Theo adds groceries with custom amounts. He has to befriend Maya first. ----
-  await addFriend(t, maya);
+  // ---- Theo adds groceries with custom amounts. Maya is already his friend: she asked, he accepted. ----
   await t.goto("/new");
   await t.getByLabel("What was it for?").fill("Groceries");
   await t.getByLabel("Total").fill("50");
@@ -205,7 +213,7 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
   await m.getByRole("button", { name: "Remove Samuel from friends" }).click();
   await m.getByRole("dialog").getByRole("button", { name: "Remove friend" }).click();
   const others = m.locator("section", { has: m.getByRole("heading", { name: "Others you've split with" }) });
-  await expect(others.getByRole("button", { name: "Add Samuel as a friend" })).toBeVisible();
+  await expect(others.getByRole("button", { name: "Send Samuel a friend request" })).toBeVisible();
   await m.goto("/new");
   await m.getByRole("combobox", { name: "Add a friend" }).fill("sam");
   await expect(m.getByText('None of your friends match "sam".')).toBeVisible();
@@ -270,7 +278,7 @@ test("signing in and forgotten passwords", async ({ browser }) => {
 test("after paying, go straight on to the next bill", async ({ browser }) => {
   const maya = await signUp(browser, "Mira");
   const theo = await signUp(browser, "Tom");
-  await addFriend(maya.page, theo);
+  await befriend(maya, theo);
 
   // Mira adds two bills Tom owes on: an older lunch and a newer taxi.
   const m = maya.page;
@@ -291,7 +299,7 @@ test("after paying, go straight on to the next bill", async ({ browser }) => {
 
   // Tom starts from the newest bill; the next one is waiting at the bottom.
   const t = theo.page;
-  await t.reload();
+  await t.goto("/");
   await t.getByRole("link", { name: /Taxi/ }).first().click();
   const next = t.getByRole("navigation", { name: "Next bill to pay" });
   await expect(next).toContainText("Lunch");
@@ -305,4 +313,56 @@ test("after paying, go straight on to the next bill", async ({ browser }) => {
   await expect(next).toHaveCount(0); // nothing after this one
   await t.getByRole("button", { name: "I paid my share" }).click();
   await expect(t.getByText("That's everything paid.")).toBeVisible();
+});
+
+test("friendship goes both ways: request, then accept", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const ana = await signUp(browser, "Ana");
+  const ben = await signUp(browser, "Ben");
+  const a = ana.page;
+  const b = ben.page;
+
+  // Ana asks Ben. Until he accepts, she can't split a bill with him.
+  await sendRequest(ana, ben);
+  const sent = a.locator("section", { has: a.getByRole("heading", { name: /Sent requests/ }) });
+  await expect(sent.locator(".person-row-name")).toHaveText([ben.name]);
+  await a.goto("/new");
+  await expect(a.getByText("You can split bills with your friends.")).toBeVisible();
+
+  // She changes her mind, then asks again.
+  await a.goto("/people");
+  await a.getByRole("button", { name: `Cancel friend request to ${ben.name}` }).click();
+  await expect(a.getByRole("heading", { name: /Sent requests/ })).toHaveCount(0);
+  await sendRequest(ana, ben);
+
+  // Ben sees it from any page, and declines.
+  await b.goto("/");
+  await expect(b.getByRole("link", { name: /People\s*1 new friend request/ })).toBeVisible();
+  await b.getByRole("link", { name: /People/ }).click();
+  await b.getByRole("button", { name: `Decline ${ana.name}'s friend request` }).click();
+  await expect(b.getByText(`Declined ${ana.name}'s friend request.`)).toBeVisible();
+  await expect(a.getByRole("heading", { name: /Sent requests/ })).toHaveCount(0); // live for Ana
+
+  // Ben asks Ana himself; searching shows his request is waiting for her.
+  await sendRequest(ben, ana);
+  await a.getByRole("combobox", { name: "Find people by username" }).fill(ben.username);
+  await expect(a.getByRole("option", { name: new RegExp(ben.username) })).toContainText("Accept request");
+  await a.getByRole("option", { name: new RegExp(ben.username) }).click(); // picking him accepts
+  await expect(a.getByText(`You and ${ben.name} are now friends.`)).toBeVisible();
+
+  // Both are on each other's lists, and either can start a bill.
+  const friendsOf = (p: Page) => p.locator("section", { has: p.getByRole("heading", { name: /^Friends/ }) });
+  await expect(friendsOf(a).locator(".person-row-name")).toHaveText([ben.name]);
+  await expect(friendsOf(b).locator(".person-row-name")).toHaveText([ana.name]);
+  await expect(b.getByRole("heading", { name: /Sent requests/ })).toHaveCount(0);
+  await b.goto("/new");
+  await b.getByRole("combobox", { name: "Add a friend" }).click();
+  await expect(b.getByRole("option")).toHaveText([new RegExp(ana.name)]);
+
+  // Removing goes both ways too.
+  await b.goto("/people");
+  await b.getByRole("button", { name: `Remove ${ana.name} from friends` }).click();
+  await b.getByRole("dialog").getByRole("button", { name: "Remove friend" }).click();
+  await expect(b.getByText(`You and ${ana.name} are no longer friends.`)).toBeVisible();
+  await expect(friendsOf(a).getByText("No friends yet.")).toBeVisible();
 });

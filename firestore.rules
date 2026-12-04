@@ -36,16 +36,81 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Your friends list, private to you. Bills can only be added among friends.
-    //   friends/{uid}  { ids: { [friendUid]: { username, name, addedAt } } }
+    // Friends lists. Friendship goes both ways: someone sends a request, and once the
+    // other person accepts, each is on the other's list. Bills can only be added among
+    // friends, so nobody can get onto your list without your say-so.
+    //   friends/{uid}  { ids: { [friendUid]: { username, name, addedAt } }, acceptedFrom? }
+    //
+    // Your list is private. You can take anyone off it, but only add someone by accepting
+    // their request: name them in `acceptedFrom`. Accepting also puts you on their list,
+    // which is the one change anyone may make to someone else's list; the other is
+    // taking yourself off it, so removing a friend clears both lists.
     match /friends/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
-      allow create, update: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['ids'])
-        && request.resource.data.ids is map
-        && request.resource.data.ids.size() <= 500
-        && !(uid in request.resource.data.ids);
+      allow create: if signedIn()
+        && validFriends(request.resource.data, uid)
+        && (request.auth.uid == uid
+            ? ownerAdds(request.resource.data, request.resource.data.ids.keys().toSet(), uid)
+            : request.resource.data.keys().hasOnly(['ids'])
+              && request.resource.data.ids.keys().hasOnly([request.auth.uid])
+              && (!(request.auth.uid in request.resource.data.ids) || requested(uid, request.auth.uid)));
+      allow update: if signedIn()
+        && validFriends(request.resource.data, uid)
+        && (request.auth.uid == uid
+            ? ownerAdds(request.resource.data,
+                request.resource.data.ids.keys().toSet().difference(resource.data.ids.keys().toSet()), uid)
+            : request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ids'])
+              && request.resource.data.ids.diff(resource.data.ids).affectedKeys().hasOnly([request.auth.uid])
+              && (!(request.auth.uid in request.resource.data.ids)
+                  || (!(request.auth.uid in resource.data.ids) && requested(uid, request.auth.uid))));
+    }
+
+    function validFriends(data, uid) {
+      return data.keys().hasOnly(['ids', 'acceptedFrom'])
+        && data.ids is map
+        && data.ids.size() <= 500
+        && !(uid in data.ids);
+    }
+
+    // Anyone newly added to your own list: nobody, or the one person whose request you're accepting.
+    function ownerAdds(data, added, uid) {
+      return added.size() == 0
+        || (added.size() == 1
+            && data.get('acceptedFrom', '') is string
+            && added.hasOnly([data.get('acceptedFrom', '')])
+            && requested(data.acceptedFrom, uid));
+    }
+
+    function requested(from, to) {
+      return exists(/databases/$(database)/documents/friendRequests/$(from + '_' + to));
+    }
+
+    // Friend requests: friendRequests/{from}_{to}, one per pair and direction. Sent as
+    // yourself, with your real name, to someone who exists. Either of you can see it, and
+    // either can delete it: that's declining, cancelling, or tidying up after accepting.
+    match /friendRequests/{id} {
+      allow read: if signedIn()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if signedIn() && validRequest(id, request.resource.data,
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
+      allow delete: if signedIn()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow update: if false;
+    }
+
+    function validRequest(id, r, me) {
+      return r.keys().hasOnly(['from', 'to', 'fromName', 'fromUsername', 'toName', 'toUsername', 'createdAt'])
+        && r.keys().hasAll(['from', 'to', 'fromName', 'fromUsername', 'toName', 'toUsername', 'createdAt'])
+        && r.from == request.auth.uid
+        && r.to is string
+        && r.to != request.auth.uid
+        && id == request.auth.uid + '_' + r.to
+        && r.fromName == me.displayName
+        && r.fromUsername == me.username
+        && validDisplayName(r.toName)
+        && r.toUsername is string && r.toUsername.size() <= 20
+        && exists(/databases/$(database)/documents/users/$(r.to))
+        && r.createdAt == request.time;
     }
 
     function validDisplayName(name) {

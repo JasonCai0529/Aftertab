@@ -14,6 +14,7 @@ import { PersonPicker } from "../components/PersonPicker";
 import { useConfirm } from "../components/ConfirmDialog";
 import { usePageTitle } from "../lib/usePageTitle";
 import type { Person } from "../lib/types";
+import type { FriendRequest } from "../data/friends";
 
 export function balanceText(p: Pick<PersonBalance, "net" | "name">) {
   const first = p.name.split(" ")[0];
@@ -34,8 +35,8 @@ export function useRemoveFriend() {
       title: `Remove ${person.displayName} from your friends?`,
       body: (
         <p>
-          Bills you already share with {first} stay as they are, and you can still settle up. You won't be able to
-          add new bills with {first} until you add them again.
+          You'll both come off each other's friends lists. Bills you already share stay as they are, and you can still
+          settle up. To add new bills together again, one of you will need to send a new friend request.
         </p>
       ),
       confirmLabel: "Remove friend",
@@ -44,7 +45,7 @@ export function useRemoveFriend() {
     if (!ok) return false;
     try {
       await remove(person.uid);
-      toast(`${person.displayName} is no longer on your friends list.`, { tone: "success" });
+      toast(`You and ${first} are no longer friends.`, { tone: "success" });
       return true;
     } catch (err) {
       toast(describeError(err), { tone: "error" });
@@ -54,44 +55,161 @@ export function useRemoveFriend() {
   return [removeFriend, dialog] as const;
 }
 
-export function useAddFriend() {
-  const { add, friends } = useFriends();
+/** Sending, accepting, declining and cancelling friend requests, with messages. */
+export function useFriendRequests() {
+  const { request, accept, withdraw, statusOf, friends, incoming } = useFriends();
   const toast = useToast();
-  return async (person: Person) => {
-    if (friends.length >= MAX_FRIENDS) {
-      toast(`You can have up to ${MAX_FRIENDS} friends. Remove someone first.`, { tone: "error" });
-      return;
-    }
+
+  async function run(work: () => Promise<void>, done: string) {
     try {
-      await add(person);
-      toast(`${person.displayName} is now on your friends list.`, { tone: "success" });
+      await work();
+      toast(done, { tone: "success" });
     } catch (err) {
       toast(describeError(err), { tone: "error" });
     }
+  }
+
+  const full = () => {
+    if (friends.length < MAX_FRIENDS) return false;
+    toast(`You can have up to ${MAX_FRIENDS} friends. Remove someone first.`, { tone: "error" });
+    return true;
+  };
+
+  return {
+    /** Sends a request, or accepts theirs if they've already asked. */
+    send(person: Person) {
+      const status = statusOf(person.uid);
+      if (status === "friend") return toast(`${person.displayName} is already your friend.`, { tone: "success" });
+      if (status === "sent")
+        return toast(`You've already asked ${person.displayName}. Waiting for them to accept.`, { tone: "success" });
+      if (full()) return;
+      return run(
+        () => request(person),
+        status === "received"
+          ? `You and ${person.displayName} are now friends.`
+          : `Friend request sent to ${person.displayName}.`
+      );
+    },
+    accept(r: FriendRequest) {
+      if (full()) return;
+      return run(() => accept(r), `You and ${r.from.displayName} are now friends.`);
+    },
+    decline(r: FriendRequest) {
+      return run(() => withdraw(r), `Declined ${r.from.displayName}'s friend request.`);
+    },
+    cancel(r: FriendRequest) {
+      return run(() => withdraw(r), `Cancelled your friend request to ${r.to.displayName}.`);
+    },
+    requestFrom: (uid: string) => incoming.find((r) => r.from.uid === uid),
   };
 }
+
+/** The button for someone who isn't a friend yet: send a request, or accept theirs. */
+export function RequestButton({ person, className = "button small" }: { person: Person; className?: string }) {
+  const { statusOf } = useFriends();
+  const requests = useFriendRequests();
+  const [busy, setBusy] = useState(false);
+  const status = statusOf(person.uid);
+  if (status === "friend") return null;
+  if (status === "sent")
+    return (
+      <button className={className} disabled>
+        Request sent
+      </button>
+    );
+  const theirs = status === "received" ? requests.requestFrom(person.uid) : undefined;
+  return (
+    <button
+      className={className}
+      disabled={busy}
+      aria-label={
+        theirs ? `Accept ${person.displayName}'s friend request` : `Send ${person.displayName} a friend request`
+      }
+      onClick={async () => {
+        setBusy(true);
+        await (theirs ? requests.accept(theirs) : requests.send(person));
+        setBusy(false);
+      }}
+    >
+      {theirs ? "Accept request" : "Add friend"}
+    </button>
+  );
+}
+
+function RequestRow({ request, incoming }: { request: FriendRequest; incoming: boolean }) {
+  const requests = useFriendRequests();
+  const [busy, setBusy] = useState(false);
+  const person = incoming ? request.from : request.to;
+  const act = (work: () => Promise<void> | void) => async () => {
+    setBusy(true);
+    await work();
+    setBusy(false);
+  };
+  return (
+    <li className="friend-item">
+      <Link className="person-row" to={`/people/${encodeURIComponent(person.uid)}`}>
+        <Avatar name={person.displayName} />
+        <span className="person-row-text">
+          <span className="person-row-name">{person.displayName}</span>
+          <span className="person-row-meta">
+            @{person.username}
+            {request.createdAt && ` · ${incoming ? "asked" : "sent"} ${formatDay(request.createdAt)}`}
+          </span>
+        </span>
+      </Link>
+      {incoming ? (
+        <span className="request-actions">
+          <button
+            className="button primary small"
+            disabled={busy}
+            aria-label={`Accept ${person.displayName}'s friend request`}
+            onClick={act(() => requests.accept(request))}
+          >
+            Accept
+          </button>
+          <button
+            className="button small"
+            disabled={busy}
+            aria-label={`Decline ${person.displayName}'s friend request`}
+            onClick={act(() => requests.decline(request))}
+          >
+            Decline
+          </button>
+        </span>
+      ) : (
+        <button
+          className="button small"
+          disabled={busy}
+          aria-label={`Cancel friend request to ${person.displayName}`}
+          onClick={act(() => requests.cancel(request))}
+        >
+          Cancel
+        </button>
+      )}
+    </li>
+  );
+}
+
+function formatDay(d: Date) {
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+const ASIDE = { friend: "Friend", sent: "Requested", received: "Accept request", none: "Add" } as const;
 
 export function PeoplePage() {
   usePageTitle("People");
   const me = useProfile();
   const { bills, loaded } = useBills();
-  const { friends, loaded: friendsLoaded, isFriend } = useFriends();
+  const { friends, loaded: friendsLoaded, isFriend, statusOf, incoming, outgoing } = useFriends();
   const toast = useToast();
-  const addFriend = useAddFriend();
+  const requests = useFriendRequests();
   const [removeFriend, dialog] = useRemoveFriend();
-  const [adding, setAdding] = useState<string | null>(null);
 
   if (!loaded || !friendsLoaded) return <Loading />;
 
   const balances = new Map(balancesFor(bills, me.uid).map((b) => [b.uid, b]));
   // People you share bills with who aren't friends: open balances first.
   const others = [...balances.values()].filter((p) => !isFriend(p.uid));
-
-  async function add(person: Person) {
-    setAdding(person.uid);
-    await addFriend(person);
-    setAdding(null);
-  }
 
   return (
     <>
@@ -103,22 +221,37 @@ export function PeoplePage() {
       </header>
 
       <div className="people-page">
+        {incoming.length > 0 && (
+          <section className="panel requests-panel" aria-labelledby="requests-title">
+            <header className="panel-head">
+              <h2 id="requests-title">
+                Friend requests <span className="count">{incoming.length}</span>
+              </h2>
+            </header>
+            <ul className="people-list">
+              {incoming.map((r) => (
+                <RequestRow key={r.id} request={r} incoming />
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section className="panel add-friend" aria-labelledby="add-friend-title">
           <h2 id="add-friend-title">Add a friend</h2>
-          <p className="hint">You can only split bills with friends. Find people by their username.</p>
+          <p className="hint">
+            Find people by username and send them a friend request. Once they accept, you can split bills with each
+            other.
+          </p>
           <PersonPicker
             id="friend-search"
             label="Find people by username"
             placeholder="Search usernames, like maya"
             debounceMs={200}
-            searchKey={friends.map((f) => f.uid).join(",")}
+            searchKey={`${friends.map((f) => f.uid).join(",")}|${incoming.length}|${outgoing.length}`}
             search={async (q) => (await searchUsers(q)).filter((u) => u.uid !== me.uid)}
-            aside={(p) => (isFriend(p.uid) ? "Friend" : "Add")}
+            aside={(p) => ASIDE[statusOf(p.uid)]}
             noMatch={(q) => `No one has a username starting "${q.replace(/^@/, "")}".`}
-            onPick={(p) => {
-              if (isFriend(p.uid)) toast(`${p.displayName} is already your friend.`, { tone: "success" });
-              else void add(p);
-            }}
+            onPick={(p) => void requests.send(p)}
             onError={(err) => toast(describeError(err), { tone: "error" })}
           />
         </section>
@@ -161,9 +294,27 @@ export function PeoplePage() {
               })}
             </ul>
           ) : (
-            <p className="empty">No friends yet. Find someone by username above, then you can split bills with them.</p>
+            <p className="empty">
+              No friends yet. Send someone a request above; once they accept, you can split bills with them.
+            </p>
           )}
         </section>
+
+        {outgoing.length > 0 && (
+          <section className="panel" aria-labelledby="sent-title">
+            <header className="panel-head">
+              <h2 id="sent-title">
+                Sent requests <span className="count">{outgoing.length}</span>
+              </h2>
+            </header>
+            <p className="hint">Waiting for them to accept.</p>
+            <ul className="people-list">
+              {outgoing.map((r) => (
+                <RequestRow key={r.id} request={r} incoming={false} />
+              ))}
+            </ul>
+          </section>
+        )}
 
         {others.length > 0 && (
           <section className="panel" aria-labelledby="others-title">
@@ -186,14 +337,7 @@ export function PeoplePage() {
                       </span>
                       <span className={`person-row-balance ${b.tone}`}>{b.text}</span>
                     </Link>
-                    <button
-                      className="button small"
-                      disabled={adding === p.uid}
-                      aria-label={`Add ${p.name} as a friend`}
-                      onClick={() => void add({ uid: p.uid, username: p.username, displayName: p.name })}
-                    >
-                      Add friend
-                    </button>
+                    <RequestButton person={{ uid: p.uid, username: p.username, displayName: p.name }} />
                   </li>
                 );
               })}

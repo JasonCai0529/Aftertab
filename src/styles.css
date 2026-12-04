@@ -1683,6 +1683,34 @@ fieldset {
   margin-right: 0.25rem;
 }
 
+/* Friend requests. */
+.request-actions {
+  display: flex;
+  flex: none;
+  gap: 0.4rem;
+}
+
+.requests-panel {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand) inset;
+}
+
+.nav-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 0.35rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--owe);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 1px;
+}
+
 .friend-status {
   margin-top: 1rem;
   color: var(--ink-soft);
@@ -2000,7 +2028,17 @@ a.tag:hover {
   }
 
   .topnav a:not(.button) {
+    position: relative;
     padding: 0.45rem 0.6rem;
+    white-space: nowrap;
+  }
+
+  /* The request count sits on the link's corner, so the nav still fits on one row. */
+  .topnav .nav-badge {
+    position: absolute;
+    top: -0.2rem;
+    right: -0.25rem;
+    margin: 0;
   }
 
   /* Rows with a button beside them: the balance goes under the name to leave room. */
@@ -2056,6 +2094,31 @@ a.tag:hover {
   .receipt {
     padding-left: 1.1rem;
     padding-right: 1.1rem;
+  }
+}
+
+/* Small phones: tighter nav so it stays on one row. */
+@media (max-width: 380px) {
+  .topnav {
+    gap: 0;
+  }
+
+  .topnav a:not(.button) {
+    padding: 0.45rem 0.5rem;
+  }
+
+  .topnav .button.small {
+    padding: 0.45rem 0.75rem;
+  }
+
+  /* Accept and Decline go under the name. */
+  .friend-item:has(.request-actions) {
+    flex-wrap: wrap;
+  }
+
+  .request-actions {
+    width: 100%;
+    padding: 0 0 0.75rem 3.25rem;
   }
 }
 
