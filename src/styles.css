@@ -1381,6 +1381,85 @@ fieldset {
   gap: 1.25rem;
 }
 
+.next-bill {
+  justify-self: stretch;
+  margin-top: 0.5rem;
+}
+
+.next-bill-link {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.next-bill-link:hover {
+  border-color: var(--ink-soft);
+}
+
+.next-bill.is-primary .next-bill-link {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand), var(--shadow);
+}
+
+.next-bill-label {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.next-bill.is-primary .next-bill-label {
+  color: var(--brand);
+}
+
+.next-bill-main {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.next-bill-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next-bill-amount {
+  color: var(--owe);
+  font: 700 1rem var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.next-bill-arrow {
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+  transition: transform 0.15s;
+}
+
+.next-bill-link:hover .next-bill-arrow {
+  transform: translateX(3px);
+}
+
+.next-bill-meta {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  padding-left: 1.3rem;
+}
+
+.next-done {
+  color: var(--owed);
+  font-weight: 500;
+}
+
 /* ---------- New bill additions ---------- */
 
 .quick-picks {
@@ -1786,6 +1865,17 @@ a.tag:hover {
 }
 
 /* ---------- Responsive ---------- */
+
+/* On wide screens, messages sit in the corner, clear of the centred bill column (and the
+   "Next to pay" button at its bottom). */
+@media (min-width: 1180px) {
+  .toasts {
+    left: auto;
+    right: 1.5rem;
+    transform: none;
+    width: 21rem;
+  }
+}
 
 @media (max-width: 960px) {
   .overview-grid {

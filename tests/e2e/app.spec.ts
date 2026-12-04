@@ -242,3 +242,43 @@ test("signing in and forgotten passwords", async ({ browser }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "People" })).toBeVisible();
 });
+
+test("after paying, go straight on to the next bill", async ({ browser }) => {
+  const maya = await signUp(browser, "Mira");
+  const theo = await signUp(browser, "Tom");
+  await addFriend(maya.page, theo);
+
+  // Mira adds two bills Tom owes on: an older lunch and a newer taxi.
+  const m = maya.page;
+  for (const [title, total, date] of [
+    ["Lunch", "20", "2026-01-10"],
+    ["Taxi", "30", "2026-01-12"],
+  ] as const) {
+    await m.goto("/new");
+    await m.getByLabel("What was it for?").fill(title);
+    await m.getByLabel("Total").fill(total);
+    await m.getByLabel("Date").fill(date);
+    await addPerson(m, theo);
+    await m.getByRole("button", { name: "Add bill" }).click();
+    await expect(m).toHaveURL(/\/bills\/[\w-]+$/);
+  }
+  // Mira added both, so there's nothing for her to pay next.
+  await expect(m.getByRole("navigation", { name: "Next bill to pay" })).toHaveCount(0);
+
+  // Tom starts from the newest bill; the next one is waiting at the bottom.
+  const t = theo.page;
+  await t.reload();
+  await t.getByRole("link", { name: /Taxi/ }).first().click();
+  const next = t.getByRole("navigation", { name: "Next bill to pay" });
+  await expect(next).toContainText("Lunch");
+  await expect(next).toContainText("$10.00");
+  await expect(next).not.toHaveClass(/is-primary/);
+  await t.getByRole("button", { name: "I paid my share" }).click();
+  await expect(next).toHaveClass(/is-primary/); // paid: moving on is the main action now
+  await next.getByRole("link").click();
+
+  await expect(t.getByRole("heading", { name: "Lunch" })).toBeVisible();
+  await expect(next).toHaveCount(0); // nothing after this one
+  await t.getByRole("button", { name: "I paid my share" }).click();
+  await expect(t.getByText("That's everything paid.")).toBeVisible();
+});

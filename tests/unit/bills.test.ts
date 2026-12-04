@@ -8,6 +8,7 @@ import {
   matchesSearch,
   sortBills,
   statusFor,
+  nextToPay,
   summarize,
   todayISO,
 } from "../../src/lib/bills";
@@ -132,5 +133,42 @@ describe("buildSplit", () => {
   test("caps the number of people", () => {
     const crowd = Array.from({ length: 21 }, (_, i) => ({ ...me, uid: `p${i}` }));
     expect(buildSplit({ totalText: "100", people: crowd, mode: "equal" }).problem).toMatch(/up to 20/);
+  });
+});
+
+describe("the next bill to pay", () => {
+  // Newest first: d4, d3, d2, d1. Theo owes on everything Maya added.
+  const owed = (id: string, date: string, paid: Record<string, Date> = { maya: new Date() }) =>
+    bill({ id, date, paid });
+  const bills = [
+    owed("d1", "2026-03-01"),
+    owed("d2", "2026-03-02", { maya: new Date(), theo: new Date() }), // Theo has paid this one
+    owed("d3", "2026-03-03"),
+    owed("d4", "2026-03-04"),
+    bill({ id: "mine", date: "2026-03-05", createdBy: "theo", paid: { theo: new Date() } }), // Theo added it
+  ];
+
+  test("goes on down the To pay list, skipping paid bills and your own", () => {
+    expect(nextToPay(bills, "theo", "d4").next?.id).toBe("d3");
+    expect(nextToPay(bills, "theo", "d3").next?.id).toBe("d1");
+  });
+
+  test("wraps around to the top of the list", () => {
+    expect(nextToPay(bills, "theo", "d1").next?.id).toBe("d4");
+  });
+
+  test("works on a bill you've just paid, and from bills you added", () => {
+    expect(nextToPay(bills, "theo", "d2").next?.id).toBe("d1");
+    expect(nextToPay(bills, "theo", "mine").next?.id).toBe("d4");
+  });
+
+  test("counts what's left, not including the current bill", () => {
+    expect(nextToPay(bills, "theo", "d4").remaining).toBe(2);
+    expect(nextToPay(bills, "theo", "d2").remaining).toBe(3);
+  });
+
+  test("nothing left to pay", () => {
+    expect(nextToPay([owed("d1", "2026-03-01")], "theo", "d1")).toEqual({ next: null, remaining: 0 });
+    expect(nextToPay(bills, "priya", "d1")).toEqual({ next: null, remaining: 0 }); // on none of them
   });
 });

@@ -89,6 +89,28 @@ export function matchesSearch(bill: Bill, query: string, categoryLabel = ""): bo
   return words.every((w) => haystack.includes(w));
 }
 
+/**
+ * The bill to pay after `currentId`: the next one in the "To pay" list (same order as
+ * everywhere else, newest first), wrapping around to the start. Works whether or not the
+ * current bill is still unpaid, so it can be offered right after paying. `remaining` counts
+ * the bills still to pay, not including the current one.
+ */
+export function nextToPay<T extends Bill>(
+  bills: T[],
+  uid: string,
+  currentId: string
+): { next: T | null; remaining: number } {
+  const sorted = sortBills(bills);
+  const here = sorted.findIndex((b) => b.id === currentId);
+  const queue = sorted
+    .map((bill, index) => ({ bill, index }))
+    .filter(
+      ({ bill }) => bill.id !== currentId && bill.participantIds.includes(uid) && statusFor(bill, uid) === "topay"
+    );
+  const after = queue.find(({ index }) => index > here) ?? queue[0];
+  return { next: after?.bill ?? null, remaining: queue.length };
+}
+
 export function todayISO(now = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
