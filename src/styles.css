@@ -1352,6 +1352,39 @@ fieldset {
   flex: 0 1 20rem;
 }
 
+/* "Added by": a smaller, segmented second filter under the status filters. */
+.subfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin: -0.5rem 0 1.25rem;
+  font-size: 0.85rem;
+}
+
+.subfilters-label {
+  margin-right: 0.4rem;
+  color: var(--ink-soft);
+}
+
+.subfilters a {
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.subfilters a:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.subfilters a[aria-current="page"] {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
 .search input {
   border-radius: 999px;
   padding-left: 1rem;

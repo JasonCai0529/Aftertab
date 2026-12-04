@@ -176,6 +176,21 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
   await m.getByRole("searchbox", { name: "Search bills" }).fill("nothing like this");
   await expect(m.getByText('No bills match "nothing like this".')).toBeVisible();
 
+  // ---- Only the bills Maya added, or only the ones others added. ----
+  await m.getByRole("searchbox", { name: "Search bills" }).fill("");
+  await expect(m.locator(".bill-row")).toHaveCount(2);
+  await m.getByRole("link", { name: "Added by me" }).click();
+  await expect(m).toHaveURL(/by=me/);
+  await expect(m.locator(".bill-row-title")).toHaveText(["Friday dinner at Lula's"]);
+  await expect(m.getByRole("link", { name: "Added by me" })).toHaveAttribute("aria-current", "page");
+  await m.getByRole("link", { name: "Added by others" }).click();
+  await expect(m.locator(".bill-row-title")).toHaveText(["Groceries"]);
+  await m.getByRole("searchbox", { name: "Search bills" }).fill("lula");
+  await expect(m.getByText('No bills match "lula" among the ones others added.')).toBeVisible();
+  await m.getByRole("link", { name: "Added by anyone" }).click();
+  await expect(m.locator(".bill-row-title")).toHaveText(["Friday dinner at Lula's"]);
+  await expect(m).not.toHaveURL(/by=/);
+
   // ---- Sam renames himself in Settings; Maya sees the new name. ----
   const s = sam.page;
   await s.getByRole("link", { name: /Settings for Sam/ }).click();
