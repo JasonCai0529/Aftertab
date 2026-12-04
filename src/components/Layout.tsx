@@ -49,6 +49,7 @@ export function Layout() {
             </NavLink>
             <NavLink to="/bills">Bills</NavLink>
             <NavLink to="/people">People</NavLink>
+            <NavLink to="/tags">Tags</NavLink>
             <Link to="/new" className="button primary small">
               New bill
             </Link>

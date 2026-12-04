@@ -58,6 +58,15 @@ function newBill(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** Writes someone's friends list directly, bypassing the rules. */
+async function seedFriends(uid: string, friendIds: string[]) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore() as unknown as Firestore, "friends", uid), {
+      ids: Object.fromEntries(friendIds.map((id) => [id, { username: id, name: id, addedAt: new Date() }])),
+    });
+  });
+}
+
 /** Writes a bill directly, bypassing the rules, as if Maya had added it. */
 async function seedBill(id = "dinner", paid: Record<string, unknown> = { maya: new Date() }) {
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -105,8 +114,38 @@ describe("profiles and usernames", () => {
   });
 });
 
+describe("friends lists", () => {
+  const friend = (id: string) => ({ username: id, name: id, addedAt: serverTimestamp() });
+  const add = (db: Firestore, owner: string, id: string) =>
+    setDoc(doc(db, "friends", owner), { ids: { [id]: friend(id) } }, { merge: true });
+
+  test("you can add and remove your own friends", async () => {
+    const db = as("maya");
+    await assertSucceeds(add(db, "maya", "theo"));
+    await assertSucceeds(add(db, "maya", "sam"));
+    await assertSucceeds(updateDoc(doc(db, "friends", "maya"), { "ids.theo": deleteField() }));
+    await assertSucceeds(getDoc(doc(db, "friends", "maya")));
+  });
+
+  test("your friends list is private", async () => {
+    await seedFriends("maya", ["theo"]);
+    await assertFails(getDoc(doc(as("theo"), "friends", "maya")));
+    await assertFails(add(as("theo"), "maya", "theo"));
+    await assertFails(deleteDoc(doc(as("theo"), "friends", "maya")));
+    await assertFails(getDoc(doc(anon(), "friends", "maya")));
+  });
+
+  test("you can't befriend yourself or store anything else", async () => {
+    await assertFails(add(as("maya"), "maya", "maya"));
+    await assertFails(setDoc(doc(as("maya"), "friends", "maya"), { ids: {}, extra: true }));
+    await assertFails(setDoc(doc(as("maya"), "friends", "maya"), { ids: ["theo"] }));
+  });
+});
+
 describe("adding a bill", () => {
-  const add = (db: Firestore, data: Record<string, unknown>) => setDoc(doc(db, "bills", "b"), data);
+  // A new id each time, so every call is a create.
+  const add = (db: Firestore, data: Record<string, unknown>) => setDoc(doc(collection(db, "bills")), data);
+  beforeEach(() => seedFriends("maya", ["theo", "sam", "priya"]));
 
   test("a well-formed bill is accepted", async () => {
     await assertSucceeds(add(as("maya"), newBill()));
@@ -139,6 +178,62 @@ describe("adding a bill", () => {
 
   test("you can't mark other people paid when adding a bill", async () => {
     await assertFails(add(as("maya"), newBill({ paid: { maya: serverTimestamp(), theo: serverTimestamp() } })));
+  });
+
+  test("you can only split a bill with people on your friends list", async () => {
+    await seedFriends("maya", ["theo"]);
+    await assertFails(add(as("maya"), newBill()));
+    await seedFriends("maya", ["theo", "sam"]);
+    await assertSucceeds(add(as("maya"), newBill()));
+  });
+
+  test("you need a friends list at all", async () => {
+    await env.withSecurityRulesDisabled((ctx) => deleteDoc(doc(ctx.firestore() as unknown as Firestore, "friends", "maya")));
+    await assertFails(add(as("maya"), newBill()));
+  });
+
+  test("being on someone else's list doesn't let you add bills with them", async () => {
+    await seedFriends("theo", []);
+    const fromTheo = newBill({
+      createdBy: "theo",
+      createdByName: "Theo",
+      participantIds: ["theo", "maya"],
+      shares: {
+        theo: { name: "Theo", username: "theo", amountCents: 1500 },
+        maya: { name: "Maya", username: "maya", amountCents: 1500 },
+      },
+      paid: { theo: serverTimestamp() },
+    });
+    await assertFails(add(as("theo"), fromTheo));
+    await seedFriends("theo", ["maya"]);
+    await assertSucceeds(add(as("theo"), fromTheo));
+  });
+
+  test("tags are optional, up to 5 distinct ones of 1 to 30 characters", async () => {
+    await assertSucceeds(add(as("maya"), newBill({ tags: [] })));
+    await assertSucceeds(add(as("maya"), newBill({ tags: ["Hawaii trip", "a", "b", "c", "x".repeat(30)] })));
+    await assertFails(add(as("maya"), newBill({ tags: ["a", "b", "c", "d", "e", "f"] })));
+    await assertFails(add(as("maya"), newBill({ tags: ["x".repeat(31)] })));
+    await assertFails(add(as("maya"), newBill({ tags: [""] })));
+    await assertFails(add(as("maya"), newBill({ tags: ["trip", "trip"] })));
+    await assertFails(add(as("maya"), newBill({ tags: [42] })));
+    await assertFails(add(as("maya"), newBill({ tags: "trip" })));
+  });
+
+  test("the biggest possible bill fits within the rules' limits", async () => {
+    // 20 people, 5 tags of the longest kind, and a full friends list (500).
+    const others = Array.from({ length: 19 }, (_, i) => `friend${i}`);
+    await seedFriends("maya", [...others, ...Array.from({ length: 481 }, (_, i) => `more${i}`)]);
+    const ids = ["maya", ...others];
+    const big = newBill({
+      participantIds: ids,
+      shares: Object.fromEntries(
+        ids.map((id) => [id, { name: "N".repeat(40), username: "u".repeat(20), amountCents: 500_000 }])
+      ),
+      totalCents: 10_000_000,
+      tags: ["x".repeat(30), "y".repeat(30), "z".repeat(30), "w".repeat(30), "v".repeat(30)],
+    });
+    await assertSucceeds(add(as("maya"), big));
   });
 
   test("bad details are rejected", async () => {
@@ -210,6 +305,27 @@ describe("payments", () => {
     );
   });
 
+  test("paying and undoing fit within the rules' limits on the biggest bill", async () => {
+    const ids = ["maya", ...Array.from({ length: 19 }, (_, i) => `friend${i}`)];
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore() as unknown as Firestore, "bills", "dinner"), {
+        ...newBill(),
+        totalCents: 2000,
+        participantIds: ids,
+        shares: Object.fromEntries(ids.map((id) => [id, { name: id, username: id, amountCents: 100 }])),
+        tags: ["x".repeat(30), "y".repeat(30), "z".repeat(30), "w".repeat(30), "v".repeat(30)],
+        paid: { maya: new Date() },
+        createdAt: new Date(),
+      });
+    });
+    await assertSucceeds(pay(as("friend18"), "friend18"));
+    await assertSucceeds(pay(as("maya"), "friend17"));
+    await assertSucceeds(unpay(as("maya"), "friend18"));
+    await assertSucceeds(
+      updateDoc(doc(as("maya"), "bills", "dinner"), { title: "Big dinner", updatedAt: serverTimestamp() })
+    );
+  });
+
   test("settling up marks several bills in one batch", async () => {
     await seedBill("dinner");
     await seedBill("lunch");
@@ -233,6 +349,22 @@ describe("editing and deleting", () => {
   test("nobody else can edit details", async () => {
     await seedBill();
     await assertFails(edit(as("theo"), { title: "Free dinner" }));
+    await assertFails(edit(as("theo"), { tags: ["Theo's trip"] }));
+  });
+
+  test("the creator can tag an older bill and change its tags", async () => {
+    await seedBill(); // added before tags existed: no tags field
+    await assertSucceeds(edit(as("maya"), { tags: ["Hawaii trip"] }));
+    await assertSucceeds(edit(as("maya"), { tags: ["Hawaii trip", "Food"] }));
+    await assertSucceeds(edit(as("maya"), { tags: [] }));
+    await assertFails(edit(as("maya"), { tags: ["a", "b", "c", "d", "e", "f"] }));
+  });
+
+  test("removing a friend doesn't lock you out of bills you already share", async () => {
+    await seedBill();
+    await seedFriends("maya", []);
+    await assertSucceeds(edit(as("maya"), { title: "Still mine" }));
+    await assertSucceeds(updateDoc(doc(as("theo"), "bills", "dinner"), { "paid.theo": serverTimestamp() }));
   });
 
   test("amounts and people can't change after the fact", async () => {

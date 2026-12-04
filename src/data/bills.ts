@@ -35,6 +35,7 @@ function toBill(snap: QueryDocumentSnapshot<DocumentData>): Bill {
     ...(data as Omit<Bill, "id" | "paid" | "createdAt" | "updatedAt">),
     id: snap.id,
     paid,
+    tags: Array.isArray(data.tags) ? data.tags.filter((t: unknown) => typeof t === "string") : [],
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),
   };
@@ -67,7 +68,7 @@ export function watchBills(uid: string, onChange: (s: BillsSnapshot) => void, on
  * waiting for the server would leave the UI hanging, so in that case report success now
  * and surface any later rejection through `onLateError`.
  */
-function settle(write: Promise<unknown>, onLateError: (e: unknown) => void): Promise<void> {
+export function settle(write: Promise<unknown>, onLateError: (e: unknown) => void): Promise<void> {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     write.catch(onLateError);
     return Promise.resolve();
@@ -79,6 +80,7 @@ export interface NewBill {
   title: string;
   category: CategoryId;
   date: string;
+  tags: string[];
 }
 
 /** Shares come creator first. Returns the new bill's id. */
@@ -94,6 +96,7 @@ export async function createBill(
       title: bill.title,
       category: bill.category,
       date: bill.date,
+      tags: bill.tags,
       totalCents: shares.reduce((sum, s) => sum + s.amountCents, 0),
       createdBy: me.uid,
       createdByName: me.displayName,

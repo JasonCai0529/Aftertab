@@ -58,7 +58,7 @@ export function BillsPage() {
           <span className="visually-hidden">Search bills</span>
           <input
             type="search"
-            placeholder="Search by name, person or category"
+            placeholder="Search by name, person, category or tag"
             value={q}
             onChange={(e) => {
               const next = new URLSearchParams(params);

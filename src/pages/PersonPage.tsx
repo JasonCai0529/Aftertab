@@ -7,28 +7,45 @@ import { describeError } from "../data/errors";
 import { useProfile } from "../state/session";
 import { useBills } from "../state/bills";
 import { useToast } from "../state/toasts";
+import { useFriends } from "../state/friends";
 import { BillList } from "../components/BillList";
 import { Avatar, Loading } from "../components/bits";
 import { useConfirm } from "../components/ConfirmDialog";
 import { usePageTitle } from "../lib/usePageTitle";
-import { balanceText } from "./PeoplePage";
+import { balanceText, useAddFriend, useRemoveFriend } from "./PeoplePage";
 
 export function PersonPage() {
   const { uid: otherId = "" } = useParams();
   const { uid } = useProfile();
   const { bills, loaded } = useBills();
+  const { friends, loaded: friendsLoaded } = useFriends();
   const toast = useToast();
   const [confirm, dialog] = useConfirm();
+  const [removeFriend, removeDialog] = useRemoveFriend();
+  const addFriend = useAddFriend();
   const [busy, setBusy] = useState(false);
-  const person = balancesFor(bills, uid).find((p) => p.uid === otherId);
+  const friend = friends.find((f) => f.uid === otherId);
+  // A friend you haven't split anything with yet has an empty balance.
+  const person =
+    balancesFor(bills, uid).find((p) => p.uid === otherId) ??
+    (friend && {
+      uid: friend.uid,
+      name: friend.displayName,
+      username: friend.username,
+      theyOwe: 0,
+      youOwe: 0,
+      net: 0,
+      bills: [],
+      openBills: [],
+    });
   usePageTitle(person?.name ?? "Person");
 
-  if (!loaded) return <Loading />;
+  if (!loaded || !friendsLoaded) return <Loading />;
   if (!person) {
     return (
       <section className="panel narrow">
-        <h1>No shared bills</h1>
-        <p className="empty">You don't have any bills with this person.</p>
+        <h1>Person not found</h1>
+        <p className="empty">They're not on your friends list, and you don't share any bills.</p>
         <Link className="button" to="/people">
           Back to people
         </Link>
@@ -102,10 +119,33 @@ export function PersonPage() {
               {busy ? "Settling up…" : "Settle up"}
             </button>
           )}
-          <Link className="button" to={`/new?with=${encodeURIComponent(person.uid)}`}>
-            New bill with {first}
-          </Link>
+          {friend ? (
+            <Link className="button" to={`/new?with=${encodeURIComponent(person.uid)}`}>
+              New bill with {first}
+            </Link>
+          ) : (
+            <button
+              className="button"
+              onClick={() =>
+                void addFriend({ uid: person.uid, username: person.username, displayName: person.name })
+              }
+            >
+              Add {first} as a friend
+            </button>
+          )}
         </div>
+        <p className="friend-status">
+          {friend ? (
+            <>
+              {first} is on your friends list.{" "}
+              <button className="link-button" onClick={() => void removeFriend(friend)}>
+                Remove friend
+              </button>
+            </>
+          ) : (
+            `${first} isn't on your friends list, so you can't add new bills with them.`
+          )}
+        </p>
       </section>
 
       <div className="person-grid">
@@ -115,8 +155,10 @@ export function PersonPage() {
           </header>
           {open ? (
             <BillList bills={person.openBills} uid={uid} />
-          ) : (
+          ) : person.bills.length ? (
             <p className="empty">Nothing open. You're all square.</p>
+          ) : (
+            <p className="empty">No bills together yet.</p>
           )}
         </section>
         {others.length > 0 && (
@@ -129,6 +171,7 @@ export function PersonPage() {
         )}
       </div>
       {dialog}
+      {removeDialog}
     </>
   );
 }

@@ -73,7 +73,7 @@ export function sortBills<T extends Pick<Bill, "date" | "createdAt">>(bills: T[]
   return [...bills].sort((a, b) => b.date.localeCompare(a.date) || added(b) - added(a));
 }
 
-/** Case-insensitive match on title, category, and the names of everyone on the bill. */
+/** Case-insensitive match on title, category, tags, and the names of everyone on the bill. */
 export function matchesSearch(bill: Bill, query: string, categoryLabel = ""): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
@@ -81,6 +81,7 @@ export function matchesSearch(bill: Bill, query: string, categoryLabel = ""): bo
     bill.title,
     categoryLabel,
     bill.createdByName,
+    ...(bill.tags ?? []).flatMap((t) => [t, `#${t}`]),
     ...Object.values(bill.shares).flatMap((s) => [s.name, s.username, `@${s.username}`]),
   ]
     .join(" ")

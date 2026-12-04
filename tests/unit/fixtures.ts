@@ -18,6 +18,7 @@ export function bill(overrides: Partial<Bill> = {}): Bill {
       sam: { name: "Sam", username: "sam", amountCents: 1000 },
     },
     paid: { maya: t },
+    tags: [],
     createdAt: t,
     ...overrides,
   };

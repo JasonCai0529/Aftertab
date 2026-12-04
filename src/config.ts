@@ -24,3 +24,8 @@ export const MAX_TOTAL_CENTS = 10_000_000; // $100,000
 export const MAX_PARTICIPANTS = 20;
 export const MAX_TITLE_LENGTH = 80;
 export const MAX_NAME_LENGTH = 40;
+
+// Keep these in step with firestore.rules.
+export const MAX_TAGS = 5;
+export const MAX_TAG_LENGTH = 30;
+export const MAX_FRIENDS = 500;

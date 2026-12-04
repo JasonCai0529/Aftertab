@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useSession } from "./state/session";
 import { BillsProvider } from "./state/bills";
+import { FriendsProvider } from "./state/friends";
 import { Layout } from "./components/Layout";
 import { Loading } from "./components/bits";
 import { AuthPage } from "./pages/AuthPage";
@@ -12,6 +13,7 @@ import { NewBill } from "./pages/NewBill";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
 import { Settings } from "./pages/Settings";
+import { TagPage, TagsPage } from "./pages/TagsPage";
 import { NotFound } from "./pages/NotFound";
 import { FinishSignUp } from "./pages/FinishSignUp";
 
@@ -26,7 +28,9 @@ function SignedInApp() {
   }
   return (
     <BillsProvider key={session.profile.uid}>
-      <Layout />
+      <FriendsProvider>
+        <Layout />
+      </FriendsProvider>
     </BillsProvider>
   );
 }
@@ -43,6 +47,8 @@ export function App() {
         <Route path="new" element={<NewBill />} />
         <Route path="people" element={<PeoplePage />} />
         <Route path="people/:uid" element={<PersonPage />} />
+        <Route path="tags" element={<TagsPage />} />
+        <Route path="tags/:tag" element={<TagPage />} />
         <Route path="settings" element={<Settings />} />
         <Route path="*" element={<NotFound />} />
       </Route>

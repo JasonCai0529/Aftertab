@@ -23,6 +23,11 @@ export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
           <span className="bill-row-title">{bill.title}</span>
           <span className="bill-row-meta">
             {formatBillDate(bill.date)}, added by {addedBy}
+            {bill.tags.map((tag) => (
+              <span className="tag small" key={tag}>
+                {tag}
+              </span>
+            ))}
           </span>
         </span>
         <span className={`bill-row-amount ${amount.tone}`}>

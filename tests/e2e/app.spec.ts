@@ -32,8 +32,17 @@ async function signUp(browser: Browser, name: string): Promise<User> {
   return { name, username, page };
 }
 
+/** From the People page: find someone by username and add them as a friend. */
+async function addFriend(page: Page, who: User) {
+  await page.goto("/people");
+  await page.getByRole("combobox", { name: "Find people by username" }).fill(who.username);
+  await page.getByRole("option", { name: new RegExp(who.username) }).click();
+  await expect(page.getByText(`${who.name} is now on your friends list.`)).toBeVisible();
+}
+
+/** On the new-bill form: pick a friend from the dropdown. */
 async function addPerson(page: Page, who: User) {
-  await page.getByPlaceholder("Add someone by username").fill(who.username);
+  await page.getByRole("combobox", { name: "Add a friend" }).fill(who.name);
   await page.getByRole("option", { name: new RegExp(who.username) }).click();
 }
 
@@ -43,13 +52,28 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
   const theo = await signUp(browser, "Theo");
   const sam = await signUp(browser, "Sam");
 
-  // ---- Maya adds a bill split three ways. Cents are never lost. ----
+  // ---- Bills are only among friends. Maya has none yet. ----
   const m = maya.page;
+  await m.goto("/new");
+  await expect(m.getByText("You can split bills with your friends.")).toBeVisible();
+  await addFriend(m, theo);
+  await addFriend(m, sam);
+  const friendsPanel = m.locator("section", { has: m.getByRole("heading", { name: /Friends/ }) });
+  await expect(friendsPanel.locator(".person-row-name")).toHaveText(["Sam", "Theo"]); // alphabetical
+
+  // ---- Maya adds a bill split three ways. Cents are never lost. ----
   await m.getByRole("link", { name: "New bill" }).first().click();
+  // The dropdown lists every friend, alphabetically, before anything is typed.
+  await m.getByRole("combobox", { name: "Add a friend" }).click();
+  await expect(m.getByRole("option")).toHaveText([/Sam/, /Theo/]);
+  await m.keyboard.press("Escape");
   await m.getByLabel("What was it for?").fill("Friday dinner <img src=x onerror=alert(1)>");
   await m.getByLabel("Total").fill("86.41");
   await addPerson(m, theo);
   await addPerson(m, sam);
+  await m.locator(".tag-input input").fill("Chicago trip");
+  await m.locator(".tag-input input").press("Enter");
+  await expect(m.locator(".tag-input .tag")).toHaveText(["Chicago trip×"]);
   await expect(m.locator("#split-note")).toHaveText("$28.80 to $28.81 each");
   const preview = m.locator(".preview");
   await expect(preview.getByText("$86.41")).toBeVisible();
@@ -94,11 +118,14 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
   await expect(m.getByText("Entertainment", { exact: true })).toBeVisible();
   await expect(t.getByRole("heading", { name: "Friday dinner at Lula's" })).toBeVisible(); // live for Theo too
 
-  // ---- Theo adds groceries with custom amounts. ----
+  // ---- Theo adds groceries with custom amounts. He has to befriend Maya first. ----
+  await addFriend(t, maya);
   await t.goto("/new");
   await t.getByLabel("What was it for?").fill("Groceries");
   await t.getByLabel("Total").fill("50");
-  await t.getByRole("button", { name: /Add Maya/ }).click(); // recent people
+  await t.getByRole("button", { name: /Add Maya/ }).click(); // recent people who are friends
+  await t.locator(".tag-input input").fill("chicago TRIP"); // same tag, any case
+  await t.locator(".tag-input input").press("Enter");
   await t.getByRole("radio", { name: "Custom amounts" }).check();
   await expect(t.getByLabel("Maya's share")).toHaveValue("25.00");
   await t.getByLabel("Maya's share").fill("30");
@@ -122,12 +149,21 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
   await t.goto("/");
   await expect(t.getByRole("heading", { name: "You're all settled up" })).toBeVisible();
 
+  // ---- Both bills are grouped under the tag, whoever added them. ----
+  await m.getByRole("link", { name: "Tags" }).click();
+  await m.getByRole("link", { name: /Chicago trip.*2 bills/ }).click();
+  await expect(m.getByRole("heading", { name: "Chicago trip" })).toBeVisible();
+  await expect(m.locator(".bill-row")).toHaveCount(2);
+  await expect(m.locator(".tag-summary").getByText("$136.41")).toBeVisible(); // 86.41 + 50
+
   // ---- Search on the Bills page. ----
   await m.goto("/bills");
   await m.getByRole("searchbox", { name: "Search bills" }).fill("groceries");
   await expect(m.locator(".bill-row")).toHaveCount(1);
   await m.getByRole("searchbox", { name: "Search bills" }).fill("sam lula");
   await expect(m.locator(".bill-row")).toHaveCount(1);
+  await m.getByRole("searchbox", { name: "Search bills" }).fill("#chicago");
+  await expect(m.locator(".bill-row")).toHaveCount(2);
   await m.getByRole("searchbox", { name: "Search bills" }).fill("nothing like this");
   await expect(m.getByText('No bills match "nothing like this".')).toBeVisible();
 
@@ -139,6 +175,17 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
   await expect(s.getByText("Name updated.", { exact: false })).toBeVisible();
   await m.goto(billUrl);
   await expect(m.locator(".receipt-line", { hasText: "Samuel" })).toBeVisible();
+
+  // ---- Maya removes Sam: their bill stays, but Sam can't be added to new ones. ----
+  await m.goto("/people");
+  await m.getByRole("button", { name: "Remove Samuel from friends" }).click();
+  await m.getByRole("dialog").getByRole("button", { name: "Remove friend" }).click();
+  const others = m.locator("section", { has: m.getByRole("heading", { name: "Others you've split with" }) });
+  await expect(others.getByRole("button", { name: "Add Samuel as a friend" })).toBeVisible();
+  await m.goto("/new");
+  await m.getByRole("combobox", { name: "Add a friend" }).fill("sam");
+  await expect(m.getByText('None of your friends match "sam".')).toBeVisible();
+  await m.goto(billUrl);
 
   // ---- People outside a bill can't open it. ----
   const priya = await signUp(browser, "Priya");

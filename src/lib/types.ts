@@ -28,11 +28,13 @@ export interface Bill {
   participantIds: string[];
   shares: Record<string, Share>;
   paid: Record<string, Date | null>;
+  /** Labels that group bills, like "Hawaii trip". Set by whoever added the bill. */
+  tags: string[];
   createdAt: Date | null;
   updatedAt?: Date | null;
 }
 
-/** Someone being added to a new bill. */
+/** Someone being added to a new bill, or one of your friends. */
 export interface Person {
   uid: string;
   username: string;

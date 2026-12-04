@@ -92,7 +92,7 @@ export function BillDetail() {
       <Link className="back-link" to="/bills">
         Back to bills
       </Link>
-      <Receipt bill={bill} uid={uid} actions={{ onMarkPaid, onUndo, busy }} />
+      <Receipt bill={bill} uid={uid} actions={{ onMarkPaid, onUndo, busy }} linkTags />
       <p className="detail-note">
         {isCreator
           ? "Pay each other however you like. Mark shares paid as the money comes in."

@@ -1,13 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { isValidISODate, todayISO } from "../lib/bills";
+import { tagSuggestions } from "../lib/tags";
 import { updateBillDetails } from "../data/bills";
 import { describeError } from "../data/errors";
 import { useProfile } from "../state/session";
 import { useBills } from "../state/bills";
 import { useToast } from "../state/toasts";
 import { Loading } from "../components/bits";
-import { CategoryField, DateField, TitleField, detailsProblem, type Details } from "../components/BillFields";
+import { CategoryField, DateField, TagsField, TitleField, detailsProblem, type Details } from "../components/BillFields";
 import { usePageTitle } from "../lib/usePageTitle";
 import type { Bill } from "../lib/types";
 
@@ -21,14 +22,16 @@ export function EditBill() {
   if (!loaded) return <Loading message="Loading bill…" />;
   // Only the person who added a bill can edit it.
   if (!bill || bill.createdBy !== uid) return <Navigate to={`/bills/${encodeURIComponent(id)}`} replace />;
-  return <EditForm bill={bill} />;
+  return <EditForm bill={bill} bills={bills} />;
 }
 
-function EditForm({ bill }: { bill: Bill }) {
+function EditForm({ bill, bills }: { bill: Bill; bills: Bill[] }) {
   const toast = useToast();
   const navigate = useNavigate();
   const today = todayISO();
   const [details, setDetails] = useState<Details>({ title: bill.title, date: bill.date, category: bill.category });
+  const [tags, setTags] = useState<string[]>(bill.tags);
+  const knownTags = useMemo(() => tagSuggestions(bills), [bills]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const back = `/bills/${encodeURIComponent(bill.id)}`;
@@ -46,7 +49,7 @@ function EditForm({ bill }: { bill: Bill }) {
     try {
       await updateBillDetails(
         bill.id,
-        { ...details, title: details.title.trim() },
+        { ...details, title: details.title.trim(), tags },
         (err) => toast(describeError(err), { tone: "error" })
       );
       toast("Bill updated.", { tone: "success" });
@@ -67,6 +70,14 @@ function EditForm({ bill }: { bill: Bill }) {
         <TitleField value={details.title} onChange={(title) => set({ title })} />
         <DateField value={details.date} max={today} onChange={(date) => set({ date })} />
         <CategoryField value={details.category} onChange={(category) => set({ category })} />
+        <TagsField
+          value={tags}
+          suggestions={knownTags}
+          onChange={(next) => {
+            setTags(next);
+            setError("");
+          }}
+        />
         <p className="hint form-note">
           Amounts and people can't change once a bill is added, so nobody's share shifts after the fact. To change
           them, delete this bill and add a new one.

@@ -1,53 +1,61 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CATEGORIES, MAX_PARTICIPANTS } from "../config";
 import { centsToInput, formatCents } from "../lib/money";
 import { buildSplit, isValidISODate, todayISO, type SplitMode } from "../lib/bills";
 import { recentPeople } from "../lib/balances";
+import { filterPeople } from "../lib/people";
+import { addTag, tagSuggestions } from "../lib/tags";
 import type { Person } from "../lib/types";
 import { createBill } from "../data/bills";
-import { searchUsers } from "../data/accounts";
 import { describeError } from "../data/errors";
+import { useFriends } from "../state/friends";
 import { useProfile } from "../state/session";
 import { useBills } from "../state/bills";
 import { useToast } from "../state/toasts";
 import { Receipt } from "../components/Receipt";
 import { Avatar } from "../components/bits";
-import { CategoryField, DateField, TitleField, detailsProblem, type Details } from "../components/BillFields";
+import { CategoryField, DateField, TagsField, TitleField, detailsProblem, type Details } from "../components/BillFields";
+import { PersonPicker } from "../components/PersonPicker";
 import { usePageTitle } from "../lib/usePageTitle";
 
 export function NewBill() {
   usePageTitle("New bill");
   const me = useProfile();
   const { bills } = useBills();
+  const { friends, loaded: friendsLoaded, isFriend } = useFriends();
   const toast = useToast();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const today = todayISO();
 
-  const recent = useMemo(() => recentPeople(bills, me.uid), [bills, me.uid]);
+  // Bills can only be split among friends, so only friends are offered.
+  const recent = useMemo(() => recentPeople(bills, me.uid, 20).filter((p) => isFriend(p.uid)), [bills, me.uid, isFriend]);
+  const knownTags = useMemo(() => tagSuggestions(bills), [bills]);
   const self: Person = { uid: me.uid, username: me.username, displayName: me.displayName };
 
   const [details, setDetails] = useState<Details>({ title: "", date: today, category: CATEGORIES[0].id });
   const [totalText, setTotalText] = useState("");
   const [mode, setMode] = useState<SplitMode>("equal");
   const [people, setPeople] = useState<Person[]>([self]);
+  // "New bill" from a tag's page starts with that tag.
+  const [tags, setTags] = useState<string[]>(() => addTag([], params.get("tag") ?? "").tags);
 
-  // "New bill with…" from a person's page: add them once their details have loaded.
+  // "New bill with…" from a person's page: add them once the friends list has loaded.
   const withId = params.get("with");
   const prefilled = useRef(false);
   useEffect(() => {
-    const person = recent.find((p) => p.uid === withId);
+    const person = friends.find((p) => p.uid === withId);
     if (!person || prefilled.current) return;
     prefilled.current = true;
     setPeople((list) => (list.some((x) => x.uid === person.uid) ? list : [...list, person]));
-  }, [withId, recent]);
+  }, [withId, friends]);
   const [customText, setCustomText] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Keep my own entry in step with a rename made in another tab.
-  const everyone = [self, ...people.slice(1)];
+  // Keep everyone's entry in step with renames, including my own made in another tab.
+  const everyone = [self, ...people.slice(1).map((p) => friends.find((f) => f.uid === p.uid) ?? p)];
   const split = buildSplit({ totalText, people: everyone, mode, customText });
 
   const clearError = () => setError("");
@@ -88,13 +96,14 @@ export function NewBill() {
     const problem =
       detailsProblem(details, today) ??
       (isValidISODate(details.date) ? null : "Pick a valid date.") ??
+      notFriendProblem() ??
       split.problem;
     if (problem) return setError(problem);
 
     setBusy(true);
     try {
       const id = await createBill(
-        { ...details, title: details.title.trim() },
+        { ...details, title: details.title.trim(), tags },
         split.shares.map((s) => ({ ...s, amountCents: s.amountCents! })),
         me,
         (err) => toast(describeError(err), { tone: "error" })
@@ -107,7 +116,14 @@ export function NewBill() {
     }
   }
 
+  // Someone may have been unfriended (e.g. in another tab) after being added here.
+  function notFriendProblem(): string | null {
+    const stranger = everyone.slice(1).find((p) => !isFriend(p.uid));
+    return stranger ? `${stranger.displayName} isn't on your friends list anymore. Remove them or add them back.` : null;
+  }
+
   const quickPicks = recent.filter((p) => !people.some((x) => x.uid === p.uid)).slice(0, 6);
+  const taken = new Set(everyone.map((p) => p.uid));
   const full = everyone.length >= MAX_PARTICIPANTS;
 
   return (
@@ -162,6 +178,15 @@ export function NewBill() {
             }}
           />
 
+          <TagsField
+            value={tags}
+            suggestions={knownTags}
+            onChange={(next) => {
+              setTags(next);
+              clearError();
+            }}
+          />
+
           <fieldset className="field">
             <legend className="field-label">Who's splitting it?</legend>
             <ul className="people" id="people">
@@ -208,8 +233,34 @@ export function NewBill() {
             </ul>
             {full ? (
               <p className="hint">A bill can have up to {MAX_PARTICIPANTS} people.</p>
+            ) : friendsLoaded && friends.length === 0 ? (
+              <p className="hint no-friends">
+                You can split bills with your friends. <Link to="/people">Add friends</Link> to get started.
+              </p>
             ) : (
-              <PersonSearch exclude={everyone.map((p) => p.uid)} onPick={addPerson} />
+              <>
+                <PersonPicker
+                  id="person-search"
+                  label="Add a friend"
+                  placeholder={friendsLoaded ? "Add a friend: pick from the list or type a name" : "Loading friends…"}
+                  openWhenEmpty
+                  searchKey={`${friends.map((f) => f.uid + f.displayName).join(",")}|${[...taken].join(",")}`}
+                  search={(q) => filterPeople(friends, q).filter((f) => !taken.has(f.uid))}
+                  noMatch={(q) =>
+                    q ? (
+                      <>
+                        None of your friends match "{q}". <Link to="/people">Add a friend</Link>
+                      </>
+                    ) : (
+                      "Everyone on your friends list is already on this bill."
+                    )
+                  }
+                  onPick={addPerson}
+                />
+                <p className="hint picker-hint">
+                  Only friends can be added. <Link to="/people">Manage friends</Link>
+                </p>
+              </>
             )}
             {quickPicks.length > 0 && !full && (
               <div className="quick-picks">
@@ -275,109 +326,11 @@ export function NewBill() {
                 ])
               ),
               paid: { [me.uid]: null },
+              tags,
             }}
           />
         </aside>
       </div>
     </>
-  );
-}
-
-/** Find people by username. An ARIA combobox: arrows to move, Enter to add, Escape to close. */
-function PersonSearch({ exclude, onPick }: { exclude: string[]; onPick: (p: Person) => void }) {
-  const toast = useToast();
-  const listId = useId();
-  const [text, setText] = useState("");
-  const [results, setResults] = useState<Person[] | null>(null);
-  const [active, setActive] = useState(0);
-  const latest = useRef(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const excludeKey = exclude.join(",");
-
-  useEffect(() => {
-    const query = text.trim();
-    if (!query) {
-      setResults(null);
-      return;
-    }
-    const token = ++latest.current;
-    const timer = setTimeout(async () => {
-      try {
-        const found = await searchUsers(query);
-        if (token !== latest.current) return; // a newer search is in flight
-        const taken = new Set(excludeKey.split(","));
-        setResults(found.filter((u) => !taken.has(u.uid)));
-        setActive(0);
-      } catch (err) {
-        toast(describeError(err), { tone: "error" });
-      }
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [text, excludeKey, toast]);
-
-  const open = results !== null;
-
-  function pick(p: Person) {
-    onPick(p);
-    setText("");
-    setResults(null);
-    inputRef.current?.focus();
-  }
-
-  return (
-    <div className="person-search">
-      <input
-        ref={inputRef}
-        id="person-search"
-        placeholder="Add someone by username"
-        autoComplete="off"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-activedescendant={open && results.length ? `${listId}-${active}` : undefined}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => setResults(null)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault(); // don't submit the form
-            const choice = results?.[active];
-            if (choice) pick(choice);
-          } else if (e.key === "Escape") {
-            setResults(null);
-          } else if (e.key === "ArrowDown" && results?.length) {
-            e.preventDefault();
-            setActive((i) => (i + 1) % results.length);
-          } else if (e.key === "ArrowUp" && results?.length) {
-            e.preventDefault();
-            setActive((i) => (i - 1 + results.length) % results.length);
-          }
-        }}
-      />
-      {open && (
-        <ul id={listId} className="suggestions" role="listbox">
-          {results.length ? (
-            results.map((u, i) => (
-              <li
-                key={u.uid}
-                id={`${listId}-${i}`}
-                role="option"
-                aria-selected={i === active}
-                onMouseEnter={() => setActive(i)}
-                onMouseDown={(e) => {
-                  e.preventDefault(); // keep focus in the search box
-                  pick(u);
-                }}
-              >
-                <strong>{u.displayName}</strong> <span>@{u.username}</span>
-              </li>
-            ))
-          ) : (
-            <li className="no-match">No one with a username starting "{text.trim()}"</li>
-          )}
-        </ul>
-      )}
-    </div>
   );
 }

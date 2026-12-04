@@ -1507,6 +1507,243 @@ fieldset {
   align-items: start;
 }
 
+/* ---------- Friends ---------- */
+
+.people-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.add-friend h2 {
+  margin-bottom: 0.35rem;
+}
+
+.add-friend .person-search {
+  max-width: 28rem;
+}
+
+.friend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.friend-item .person-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.friend-item > button {
+  flex: none;
+}
+
+.friend-item > .icon-button {
+  margin-right: 0.25rem;
+}
+
+.friend-status {
+  margin-top: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.friend-status .link-button {
+  margin: 0 0 0 0.25rem;
+  padding: 0;
+  font-size: inherit;
+}
+
+.picker-hint,
+.no-friends {
+  margin-top: 0.5rem;
+}
+
+.suggestions {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.suggestions li[role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.suggestions .avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.7rem;
+}
+
+.option-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.option-text span,
+.suggestions .option-aside {
+  color: var(--ink-soft);
+}
+
+.suggestions .option-aside {
+  font-size: 0.8rem;
+}
+
+/* ---------- Tags ---------- */
+
+.optional {
+  color: var(--ink-soft);
+  font-weight: 400;
+  font-size: 0.8rem;
+  margin-left: 0.25rem;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tag::before {
+  content: "#";
+  opacity: 0.6;
+}
+
+a.tag:hover {
+  text-decoration: underline;
+}
+
+.tag.small {
+  padding: 0 0.45rem;
+  margin-left: 0.4rem;
+  font-size: 0.72rem;
+  vertical-align: 1px;
+}
+
+.tag button {
+  border: 0;
+  background: none;
+  padding: 0 0 0 0.1rem;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+}
+
+.tag-input:focus-within {
+  outline: 2px solid var(--brand);
+  border-color: var(--brand);
+}
+
+.tag-input .tag {
+  padding: 0.25rem 0.4rem 0.25rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.tag-input input {
+  flex: 1 1 8rem;
+  width: auto;
+  min-height: 2rem;
+  padding: 0.25rem 0.35rem;
+  border: 0;
+}
+
+.tag-input input:focus {
+  outline: none;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.receipt-tags {
+  margin-top: 0.6rem;
+}
+
+.tag-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font: 700 1.1rem var(--font-display);
+}
+
+.tag-head {
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.tag-head .button {
+  white-space: nowrap;
+}
+
+.tag-head h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tag-group-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.25;
+}
+
+.tag-group-amount strong {
+  font: 700 1rem var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-group-amount span {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+
+.tag-summary .summary-figures {
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+}
+
+.tag-summary {
+  margin-bottom: 1.25rem;
+}
+
 /* ---------- Settings ---------- */
 
 .settings {
@@ -1606,6 +1843,23 @@ fieldset {
 
   .topnav .button {
     margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .topnav a:not(.button) {
+    padding: 0.45rem 0.6rem;
+  }
+
+  /* Rows with a button beside them: the balance goes under the name to leave room. */
+  .friend-item .person-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0.15rem;
+  }
+
+  .friend-item .person-row-balance {
+    grid-column: 2;
+    text-align: left;
+    font-size: 0.9rem;
   }
 
   .account {
