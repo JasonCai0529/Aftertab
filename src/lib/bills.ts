@@ -74,21 +74,6 @@ export function sortBills<T extends Pick<Bill, "date" | "createdAt">>(bills: T[]
 }
 
 /** Case-insensitive match on title, category, tags, and the names of everyone on the bill. */
-export function matchesSearch(bill: Bill, query: string, categoryLabel = ""): boolean {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const haystack = [
-    bill.title,
-    categoryLabel,
-    bill.createdByName,
-    ...(bill.tags ?? []).flatMap((t) => [t, `#${t}`]),
-    ...Object.values(bill.shares).flatMap((s) => [s.name, s.username, `@${s.username}`]),
-  ]
-    .join(" ")
-    .toLowerCase();
-  return words.every((w) => haystack.includes(w));
-}
-
 /**
  * The bill to pay after `currentId`: the next one in the "To pay" list (same order as
  * everywhere else, newest first), wrapping around to the start. Works whether or not the

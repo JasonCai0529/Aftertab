@@ -13,7 +13,7 @@ Add a bill once (dinner, rent, a road-trip gas fill-up), choose who's in on it, 
 - **Tags** group bills, like "Hawaii trip" or "Chicago day tour". Each tag has a page with everything spent under it, your share, what's still owed, and a category breakdown.
 - **People.** Your balance with each person, the bills open between you, and **Settle up** to clear them all in one step.
 - **Fix mistakes.** Undo a payment marked by accident; edit a bill's title, category or date.
-- **Search** bills by title, person, category or tag.
+- **Search** bills by title, person, category, tag, amount (`$12.50`, `>50`, `20-40`) or date (`march`, `2026`). `@name` and `#tag` narrow it to people or tags, and quotes keep a phrase together. Accents and case don't matter, and each result shows why it matched.
 - **Settings:** change your display name (it updates on every bill), password, and light/dark theme.
 - **Works offline.** Bills are cached on the device; changes made offline sync when you reconnect.
 - **Server-enforced security.** Firestore rules let people read only bills they're on, only allow new bills among the creator's friends, check that shares add up to the total, let you mark or undo only your own share (the person who added the bill can do it for anyone), and never allow amounts or people to change after the fact.
@@ -27,7 +27,7 @@ src/
   main.tsx, App.tsx       startup and routes
   config.ts               app name, categories, limits
   firebase.ts             Firebase setup (emulators in development)
-  lib/                    pure logic: money, bills, balances, tags, people (unit-tested)
+  lib/                    pure logic: money, bills, balances, tags, people, search (unit-tested)
   data/                   every Firebase read and write
   state/                  session, live bills, friends, toasts
   components/, pages/     the UI

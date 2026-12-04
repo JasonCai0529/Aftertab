@@ -1,10 +1,23 @@
 import { Link } from "react-router-dom";
 import { formatCents } from "../lib/money";
 import { formatBillDate, outstandingCents, shareOf, statusFor } from "../lib/bills";
+import { highlight, type BillMatch, type HitKind } from "../lib/search";
 import type { Bill } from "../lib/types";
 import { CategoryDot, SplitBar } from "./bits";
 
-export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
+// What the row already shows doesn't need repeating under "Matched".
+const SHOWN_IN_ROW: HitKind[] = ["title", "tag", "date"];
+
+function Title({ title, match }: { title: string; match?: BillMatch }) {
+  if (!match?.titleTerms.length) return <>{title}</>;
+  return (
+    <>
+      {highlight(title, match.titleTerms).map((part, i) => (part.hit ? <mark key={i}>{part.text}</mark> : part.text))}
+    </>
+  );
+}
+
+export function BillRow({ bill, uid, match }: { bill: Bill; uid: string; match?: BillMatch }) {
   const status = statusFor(bill, uid);
   const mine = shareOf(bill, uid);
   const addedBy = bill.createdBy === uid ? "you" : bill.createdByName;
@@ -15,20 +28,25 @@ export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
     done: { cents: mine, label: "your share", tone: "" },
   }[status];
 
+  const why = (match?.hits ?? []).filter((h) => !SHOWN_IN_ROW.includes(h.kind)).map((h) => h.text);
+
   return (
     <li>
       <Link className="bill-row" to={`/bills/${encodeURIComponent(bill.id)}`}>
         <CategoryDot category={bill.category} />
         <span className="bill-row-text">
-          <span className="bill-row-title">{bill.title}</span>
+          <span className="bill-row-title">
+            <Title title={bill.title} match={match} />
+          </span>
           <span className="bill-row-meta">
             {formatBillDate(bill.date)}, added by {addedBy}
             {bill.tags.map((tag) => (
-              <span className="tag small" key={tag}>
+              <span className={`tag small${match?.tags.includes(tag) ? " is-hit" : ""}`} key={tag}>
                 {tag}
               </span>
             ))}
           </span>
+          {why.length > 0 && <span className="bill-row-why">Matched {why.join(", ")}</span>}
         </span>
         <span className={`bill-row-amount ${amount.tone}`}>
           <strong>{formatCents(amount.cents)}</strong>
@@ -40,11 +58,11 @@ export function BillRow({ bill, uid }: { bill: Bill; uid: string }) {
   );
 }
 
-export function BillList({ bills, uid }: { bills: Bill[]; uid: string }) {
+export function BillList({ bills, uid, matches }: { bills: Bill[]; uid: string; matches?: Map<string, BillMatch> }) {
   return (
     <ul className="bill-list">
       {bills.map((b) => (
-        <BillRow key={b.id} bill={b} uid={uid} />
+        <BillRow key={b.id} bill={b} uid={uid} match={matches?.get(b.id)} />
       ))}
     </ul>
   );

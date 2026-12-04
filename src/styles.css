@@ -1357,6 +1357,36 @@ fieldset {
   padding-left: 1rem;
 }
 
+/* Why a bill matched the search. */
+.bill-row-title mark {
+  background: var(--brand-soft);
+  color: inherit;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--brand-soft);
+}
+
+.tag.small.is-hit {
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+
+.bill-row-why {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--brand);
+  font-size: 0.8rem;
+}
+
+.page-note kbd {
+  padding: 0 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 .list-foot {
   margin-top: 0.75rem;
   padding-top: 0.75rem;

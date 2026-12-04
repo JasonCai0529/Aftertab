@@ -5,7 +5,6 @@ import {
   hasPaid,
   isSettled,
   isValidISODate,
-  matchesSearch,
   sortBills,
   statusFor,
   nextToPay,
@@ -76,21 +75,6 @@ test("isValidISODate rejects impossible dates", () => {
   expect(isValidISODate("2026-02-30")).toBe(false);
   expect(isValidISODate("2026-13-01")).toBe(false);
   expect(isValidISODate("26-1-1")).toBe(false);
-});
-
-describe("matchesSearch", () => {
-  const b = bill({ title: "Friday dinner at Lula's" });
-  test("matches title, people and category, ignoring case", () => {
-    expect(matchesSearch(b, "")).toBe(true);
-    expect(matchesSearch(b, "lula")).toBe(true);
-    expect(matchesSearch(b, "THEO")).toBe(true);
-    expect(matchesSearch(b, "@sam")).toBe(true);
-    expect(matchesSearch(b, "food", "Food & drink")).toBe(true);
-  });
-  test("every word has to match", () => {
-    expect(matchesSearch(b, "dinner theo")).toBe(true);
-    expect(matchesSearch(b, "dinner priya")).toBe(false);
-  });
 });
 
 const me = { uid: "me", username: "me", displayName: "Me" };

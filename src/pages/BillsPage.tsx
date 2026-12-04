@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { categoryById } from "../config";
 import { formatCents } from "../lib/money";
-import { matchesSearch, shareOf, sortBills, statusFor } from "../lib/bills";
+import { shareOf, sortBills, statusFor } from "../lib/bills";
+import { searchBills } from "../lib/search";
 import { useProfile } from "../state/session";
 import { useBills } from "../state/bills";
 import { BillList } from "../components/BillList";
@@ -25,7 +25,7 @@ export function BillsPage() {
   if (!loaded) return <Loading />;
 
   const filter = FILTERS.find((f) => f.id === params.get("show")) ?? FILTERS[0];
-  const searched = sortBills(all).filter((b) => matchesSearch(b, q, categoryById(b.category).label));
+  const { bills: searched, matches } = searchBills(sortBills(all), q, uid);
   const inFilter = (id: string) => searched.filter((b) => id === "all" || statusFor(b, uid) === id);
   const shown = inFilter(filter.id);
   const shownShare = shown.reduce((sum, b) => sum + shareOf(b, uid), 0);
@@ -58,7 +58,8 @@ export function BillsPage() {
           <span className="visually-hidden">Search bills</span>
           <input
             type="search"
-            placeholder="Search by name, person, category or tag"
+            placeholder="Search bills, people, tags, amounts…"
+            aria-describedby="search-tips"
             value={q}
             onChange={(e) => {
               const next = new URLSearchParams(params);
@@ -73,15 +74,20 @@ export function BillsPage() {
       <section className="panel">
         {shown.length ? (
           <>
-            <BillList bills={shown} uid={uid} />
+            <BillList bills={shown} uid={uid} matches={matches} />
             <p className="list-foot">
               {shown.length} {shown.length === 1 ? "bill" : "bills"}, your share {formatCents(shownShare)}
             </p>
           </>
         ) : (
-          <p className="empty">{q ? `No bills match "${q}".` : filter.empty}</p>
+          <p className="empty">{q.trim() ? `No bills match "${q.trim()}".` : filter.empty}</p>
         )}
       </section>
+      <p className="page-note" id="search-tips">
+        Search tips: <kbd>@sam</kbd> for a person, <kbd>#hawaii</kbd> for a tag, <kbd>$12.50</kbd>, <kbd>&gt;50</kbd> or{" "}
+        <kbd>20-40</kbd> for amounts, <kbd>march</kbd> or <kbd>2026</kbd> for dates, and <kbd>"quotes"</kbd> for a
+        phrase.
+      </p>
     </>
   );
 }

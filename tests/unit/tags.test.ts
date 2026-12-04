@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { addTag, cleanTag, hasTag, tagGroups, tagHref, tagKey, tagSuggestions } from "../../src/lib/tags";
-import { matchesSearch } from "../../src/lib/bills";
+import { matchesSearch } from "../../src/lib/search";
 import { bill } from "./fixtures";
 
 describe("cleaning tags", () => {

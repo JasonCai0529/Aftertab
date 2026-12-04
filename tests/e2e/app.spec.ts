@@ -162,8 +162,17 @@ test("splitting, paying, undoing, editing and settling up", async ({ browser }) 
   await expect(m.locator(".bill-row")).toHaveCount(1);
   await m.getByRole("searchbox", { name: "Search bills" }).fill("sam lula");
   await expect(m.locator(".bill-row")).toHaveCount(1);
+  await expect(m.locator(".bill-row-title mark")).toHaveText(["Lula's"]);
+  await expect(m.locator(".bill-row-why")).toHaveText("Matched Sam");
   await m.getByRole("searchbox", { name: "Search bills" }).fill("#chicago");
   await expect(m.locator(".bill-row")).toHaveCount(2);
+  await expect(m.locator(".tag.is-hit")).toHaveCount(2);
+  // Amounts: Groceries came to $50, dinner $86.41.
+  await m.getByRole("searchbox", { name: "Search bills" }).fill(">60");
+  await expect(m.locator(".bill-row-title")).toHaveText(["Friday dinner at Lula's"]);
+  await m.getByRole("searchbox", { name: "Search bills" }).fill("$50");
+  await expect(m.locator(".bill-row-title")).toHaveText(["Groceries"]);
+  await expect(m.locator(".bill-row-why")).toHaveText("Matched $50.00 total");
   await m.getByRole("searchbox", { name: "Search bills" }).fill("nothing like this");
   await expect(m.getByText('No bills match "nothing like this".')).toBeVisible();
 
