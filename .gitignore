@@ -5,7 +5,6 @@ dist/
 *-debug.log
 .env
 .env.local
-.emulator-data/
 test-results/
 playwright-report/
 dist-e2e/

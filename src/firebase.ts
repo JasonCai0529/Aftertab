@@ -1,6 +1,6 @@
 // Firebase setup. Three ways to get a config, in order:
-//   1. In development (`npm run dev`, tests): a demo project wired to the local emulators.
-//   2. VITE_FIREBASE_* environment variables (see .env.example).
+//   1. Tests (VITE_USE_EMULATORS=true): a demo project wired to the local emulators.
+//   2. VITE_FIREBASE_* environment variables (see .env.example), e.g. `npm run dev` against aftertab-app.
 //   3. On Firebase Hosting: /__/firebase/init.json, which Hosting serves for its own project.
 
 import { initializeApp, type FirebaseOptions } from "firebase/app";
@@ -15,7 +15,7 @@ import {
   type Firestore,
 } from "firebase/firestore";
 
-export const USING_EMULATORS = import.meta.env.DEV || import.meta.env.VITE_USE_EMULATORS === "true";
+export const USING_EMULATORS = import.meta.env.VITE_USE_EMULATORS === "true";
 
 const DEMO_CONFIG: FirebaseOptions = {
   apiKey: "demo-api-key",

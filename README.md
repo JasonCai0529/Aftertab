@@ -26,7 +26,7 @@ React, TypeScript and Vite, on Firebase Authentication, Cloud Firestore and Fire
 src/
   main.tsx, App.tsx       startup and routes
   config.ts               app name, categories, limits
-  firebase.ts             Firebase setup (emulators in development)
+  firebase.ts             Firebase setup (live project; emulators in tests)
   lib/                    pure logic: money, bills, balances, tags, people, search (unit-tested)
   data/                   every Firebase read and write
   state/                  session, live bills, friends, toasts
@@ -39,16 +39,16 @@ tests/e2e                 browser tests (Playwright) with several users at once
 
 ## Running locally
 
-Requires Node 20+ and Java 11+ (for the Firebase emulators).
+Requires Node 20+. Copy `.env.example` to `.env.local` and fill in the web config of the `aftertab-app` Firebase project (`npx firebase apps:sdkconfig WEB`).
 
 ```bash
 npm install
 npm run dev
 ```
 
-This starts local Auth and Firestore emulators plus the app at http://localhost:5173. Nothing touches a real Firebase project, and any made-up email works for sign-up. To try splitting, create a second account in a private window.
+This opens the app at http://localhost:5173, connected to the **live** `aftertab-app` Auth and Firestore: accounts and bills you create are real and visible in the deployed app.
 
-Test accounts and bills are saved to `.emulator-data/` when you stop the server with **Ctrl+C**, and loaded the next time. `npm run dev:fresh` starts empty. You can inspect the data at http://127.0.0.1:4000.
+The rules and browser tests still run against throwaway local emulators (Java 11+ required) and never touch live data.
 
 ## Checks
 

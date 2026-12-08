@@ -5,8 +5,7 @@
   "description": "Split shared bills with friends and track who has paid.",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "dev:fresh": "node scripts/dev.mjs --fresh",
+    "dev": "vite --open",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
