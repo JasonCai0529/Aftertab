@@ -1,0 +1,22 @@
+{
+  // Aftertab deep navy (the app's dark-mode brand tint), so this window is easy to tell apart.
+  "workbench.colorCustomizations": {
+    "titleBar.activeBackground": "#1e2a4f",
+    "titleBar.activeForeground": "#ffffff",
+    "titleBar.inactiveBackground": "#1e2a4fcc",
+    "titleBar.inactiveForeground": "#c3cdf5",
+    "titleBar.border": "#8199ff",
+    "activityBar.background": "#1e2a4f",
+    "activityBar.foreground": "#ffffff",
+    "activityBar.inactiveForeground": "#c3cdf5",
+    "activityBar.activeBorder": "#8199ff",
+    "statusBar.background": "#1e2a4f",
+    "statusBar.foreground": "#ffffff",
+    "statusBar.border": "#8199ff",
+    "statusBarItem.remoteBackground": "#8199ff",
+    "statusBarItem.remoteForeground": "#0c1433",
+    "activityBarBadge.background": "#8199ff",
+    "activityBarBadge.foreground": "#0c1433"
+  },
+  "window.title": "AFTERTAB — ${activeEditorShort}${separator}${dirty}"
+}

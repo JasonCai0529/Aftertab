@@ -21,10 +21,18 @@ function SignedInApp() {
   const session = useSession();
   const location = useLocation();
   if (session.status === "loading") return <Loading message="Loading…" />;
-  if (session.status === "needsProfile") return <FinishSignUp user={session.user} />;
+  if (session.status === "needsProfile")
+    return <FinishSignUp user={session.user} />;
   if (session.status === "signedOut") {
     const next = location.pathname + location.search;
-    return <Navigate to={next === "/" ? "/signin" : `/signin?next=${encodeURIComponent(next)}`} replace />;
+    return (
+      <Navigate
+        to={
+          next === "/" ? "/signin" : `/signin?next=${encodeURIComponent(next)}`
+        }
+        replace
+      />
+    );
   }
   return (
     <BillsProvider key={session.profile.uid}>
@@ -34,7 +42,7 @@ function SignedInApp() {
     </BillsProvider>
   );
 }
-
+// ...
 export function App() {
   return (
     <Routes>
