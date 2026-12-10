@@ -1106,7 +1106,8 @@ fieldset {
 }
 
 .auth-stage h1 {
-  max-width: 11ch;
+  max-width: 11.5ch;
+  text-wrap: wrap;
   margin: clamp(2.5rem, 8vh, 5rem) 0 1.25rem;
   font-size: clamp(2.5rem, 1.2rem + 3.6vw, 4.5rem);
   font-weight: 800;
@@ -1658,6 +1659,10 @@ a.brand:hover .brand-mark {
   text-decoration: none;
 }
 
+.view > .back-link {
+  margin-bottom: 1.5rem;
+}
+
 .back-link:hover::before {
   transform: translateX(-3px) rotate(45deg);
 }
@@ -1792,7 +1797,7 @@ a.brand:hover .brand-mark {
 
 .toast-error {
   background: var(--owe);
-  color: #fff;
+  color: var(--surface);
 }
 
 @keyframes toast-in {
@@ -1831,7 +1836,7 @@ a.brand:hover .brand-mark {
 .button.danger {
   background: var(--owe);
   border-color: var(--owe);
-  color: #fff;
+  color: var(--surface);
 }
 
 .avatar {
@@ -2214,14 +2219,22 @@ a.brand:hover .brand-mark {
   display: flex;
   align-items: center;
   gap: 1rem;
-  margin: 1.25rem 0 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.person-head h1 {
+  font-size: var(--step-3);
+}
+
+.person-summary {
+  margin-bottom: 3rem;
 }
 
 .person-summary .summary-net {
-  font-size: clamp(1.8rem, 1.3rem + 2.5vw, 3rem);
+  font-size: clamp(2.2rem, 1.3rem + 3vw, 3.75rem);
   font-family: var(--font-display);
-  font-weight: 700;
-  line-height: 1.1;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .person-actions {
@@ -2284,8 +2297,8 @@ a.brand:hover .brand-mark {
 }
 
 .requests-panel {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 1px var(--brand) inset;
+  border-color: color-mix(in srgb, var(--brand) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent), var(--shadow);
 }
 
 .nav-badge {
@@ -2297,7 +2310,7 @@ a.brand:hover .brand-mark {
   padding: 0 0.3rem;
   border-radius: 999px;
   background: var(--owe);
-  color: #fff;
+  color: var(--surface);
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 1;
@@ -2504,7 +2517,7 @@ a.tag:hover {
 }
 
 .tag-summary {
-  margin-bottom: 1.25rem;
+  margin-bottom: 2.5rem;
 }
 
 /* ---------- Settings ---------- */

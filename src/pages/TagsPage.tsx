@@ -40,7 +40,7 @@ export function TagsPage() {
                     <span className="person-row-text">
                       <span className="person-row-name">{g.label}</span>
                       <span className="person-row-meta">
-                        {g.bills.length} {g.bills.length === 1 ? "bill" : "bills"} · {dateRange(g)}
+                        {g.bills.length} {g.bills.length === 1 ? "bill" : "bills"}, {dateRange(g)}
                       </span>
                     </span>
                     <span className="tag-group-amount">
@@ -105,7 +105,7 @@ export function TagPage() {
 
       <section className="summary tag-summary">
         <p className="summary-greeting">
-          {group.bills.length} {group.bills.length === 1 ? "bill" : "bills"} · {dateRange(group)}
+          {group.bills.length} {group.bills.length === 1 ? "bill" : "bills"}, {dateRange(group)}
         </p>
         <dl className="summary-figures">
           <div>
@@ -128,7 +128,7 @@ export function TagPage() {
           <header className="panel-head">
             <h2>Bills</h2>
           </header>
-          <BillList bills={group.bills} uid={uid} />
+          <BillList bills={group.bills} uid={uid} hideTag={group.key} />
         </section>
         <section className="panel chart-panel">
           <header className="panel-head">

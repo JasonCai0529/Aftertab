@@ -153,7 +153,7 @@ function RequestRow({ request, incoming }: { request: FriendRequest; incoming: b
           <span className="person-row-name">{person.displayName}</span>
           <span className="person-row-meta">
             @{person.username}
-            {request.createdAt && ` · ${incoming ? "asked" : "sent"} ${formatDay(request.createdAt)}`}
+            {request.createdAt && `, ${incoming ? "asked" : "sent"} ${formatDay(request.createdAt)}`}
           </span>
         </span>
       </Link>
@@ -273,7 +273,7 @@ export function PeoplePage() {
                         <span className="person-row-name">{f.displayName}</span>
                         <span className="person-row-meta">
                           @{f.username}
-                          {shared > 0 && ` · ${shared} shared ${shared === 1 ? "bill" : "bills"}`}
+                          {shared > 0 && `, ${shared} shared ${shared === 1 ? "bill" : "bills"}`}
                         </span>
                       </span>
                       <span className={`person-row-balance ${b?.tone ?? ""}`}>{b ? b.text : "No bills yet"}</span>
@@ -329,7 +329,7 @@ export function PeoplePage() {
                       <span className="person-row-text">
                         <span className="person-row-name">{p.name}</span>
                         <span className="person-row-meta">
-                          @{p.username} · {p.bills.length} shared {p.bills.length === 1 ? "bill" : "bills"}
+                          @{p.username}, {p.bills.length} shared {p.bills.length === 1 ? "bill" : "bills"}
                         </span>
                       </span>
                       <span className={`person-row-balance ${b.tone}`}>{b.text}</span>

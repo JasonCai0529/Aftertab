@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { formatCents } from "../lib/money";
 import { outstandingCents, paidCount, shareOf, statusFor } from "../lib/bills";
+import { tagKey } from "../lib/tags";
 import { highlight, type BillMatch, type HitKind } from "../lib/search";
 import type { Bill } from "../lib/types";
 import { DateTile, SplitBar } from "./bits";
@@ -17,7 +18,18 @@ function Title({ title, match }: { title: string; match?: BillMatch }) {
   );
 }
 
-export function BillRow({ bill, uid, match }: { bill: Bill; uid: string; match?: BillMatch }) {
+export function BillRow({
+  bill,
+  uid,
+  match,
+  hideTag,
+}: {
+  bill: Bill;
+  uid: string;
+  match?: BillMatch;
+  /** A tag not worth repeating on every row, like the one whose page this is. */
+  hideTag?: string;
+}) {
   const status = statusFor(bill, uid);
   const mine = shareOf(bill, uid);
   const addedBy = bill.createdBy === uid ? "you" : bill.createdByName;
@@ -40,7 +52,7 @@ export function BillRow({ bill, uid, match }: { bill: Bill; uid: string; match?:
           </span>
           <span className="bill-row-meta">
             <span>Added by {addedBy}</span>
-            {bill.tags.map((tag) => (
+            {bill.tags.filter((tag) => tagKey(tag) !== hideTag).map((tag) => (
               <span className={`tag small${match?.tags.includes(tag) ? " is-hit" : ""}`} key={tag}>
                 {tag}
               </span>
@@ -63,11 +75,21 @@ export function BillRow({ bill, uid, match }: { bill: Bill; uid: string; match?:
   );
 }
 
-export function BillList({ bills, uid, matches }: { bills: Bill[]; uid: string; matches?: Map<string, BillMatch> }) {
+export function BillList({
+  bills,
+  uid,
+  matches,
+  hideTag,
+}: {
+  bills: Bill[];
+  uid: string;
+  matches?: Map<string, BillMatch>;
+  hideTag?: string;
+}) {
   return (
     <ul className="bill-list">
       {bills.map((b) => (
-        <BillRow key={b.id} bill={b} uid={uid} match={matches?.get(b.id)} />
+        <BillRow key={b.id} bill={b} uid={uid} match={matches?.get(b.id)} hideTag={hideTag} />
       ))}
     </ul>
   );
