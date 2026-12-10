@@ -1787,13 +1787,18 @@ a.brand:hover .brand-mark {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-small);
+  padding: 0.8rem 0.8rem 0.8rem 1.1rem;
+  border-radius: 14px;
   background: var(--ink);
   color: var(--paper);
+  font-size: 0.9375rem;
   font-weight: 500;
-  box-shadow: var(--shadow);
-  animation: toast-in 0.2s ease-out;
+  box-shadow: var(--shadow-lift);
+  animation: toast-in 0.45s var(--ease-spring);
+}
+
+.toast > span:only-child {
+  padding-right: 0.3rem;
 }
 
 .toast-error {
@@ -1804,19 +1809,24 @@ a.brand:hover .brand-mark {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(0.5rem);
+    transform: translateY(0.75rem) scale(0.96);
   }
 }
 
 .toast-action {
   flex: none;
-  padding: 0.2rem 0.6rem;
-  border: 1px solid currentColor;
+  padding: 0.35rem 0.8rem;
+  border: 0;
   border-radius: 999px;
-  background: none;
+  background: color-mix(in srgb, currentColor 16%, transparent);
   color: inherit;
   font: 600 0.85rem var(--font-body);
   cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.toast-action:hover {
+  background: color-mix(in srgb, currentColor 26%, transparent);
 }
 
 .toast-success {
@@ -1990,16 +2000,18 @@ a.brand:hover .brand-mark {
 }
 
 /* Why a bill matched the search. */
+/* Search hits get the same highlighter as your line on a receipt. */
 .bill-row-title mark {
-  background: var(--brand-soft);
-  color: inherit;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--brand-soft);
+  padding: 0 0.1em;
+  margin: 0 -0.1em;
+  background: var(--highlight);
+  color: #161b33;
+  border-radius: 0.25em 0.1em 0.3em 0.15em;
 }
 
 .tag.small.is-hit {
-  background: var(--brand);
-  color: var(--brand-ink);
+  background: var(--highlight);
+  color: #161b33;
 }
 
 .bill-row-why {
@@ -2877,7 +2889,7 @@ a.tag:hover {
 
   .sample .receipt {
     max-width: 17rem;
-    margin-bottom: -14rem;
+    margin-bottom: -15.25rem;
   }
 }
 
