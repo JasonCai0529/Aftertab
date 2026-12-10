@@ -4,6 +4,10 @@ Split shared expenses with friends and see at a glance who has paid.
 
 Add a bill once (dinner, rent, a road-trip gas fill-up), choose who's in on it, and split it evenly or by custom amounts. Everyone on the bill sees their share, marks it paid when they've settled up, and the bill fills in live for the whole group.
 
+## Live app
+
+The app is hosted on Vercel at **[aftertab.vercel.app](https://aftertab.vercel.app)**. It's deployed from `main` and runs against the `aftertab-app` Firebase project.
+
 ## Features
 
 - **Even or custom splits.** Money is handled in integer cents, so $10.00 split three ways is $3.34 / $3.33 / $3.33, never $9.99.
@@ -20,7 +24,7 @@ Add a bill once (dinner, rent, a road-trip gas fill-up), choose who's in on it, 
 
 ## Tech
 
-React, TypeScript and Vite, on Firebase Authentication, Cloud Firestore and Firebase Hosting.
+React, TypeScript and Vite, on Firebase Authentication and Cloud Firestore, hosted on Vercel.
 
 ```
 src/
@@ -60,12 +64,3 @@ npm run check        # lint + typecheck + unit + rules
 ```
 
 GitHub Actions runs all of these on every push and pull request.
-
-## Deploying
-
-1. Create a Firebase project and add a web app.
-2. In the console, enable **Authentication → Email/Password** and create a **Firestore** database.
-3. Point this folder at your project: `npx firebase use --add`.
-4. `npm run deploy` builds the app and deploys hosting and the Firestore rules.
-
-On Firebase Hosting the app finds its configuration automatically. To host it elsewhere, copy `.env.example` to `.env` and fill it in.
