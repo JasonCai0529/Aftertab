@@ -5,7 +5,7 @@ import type { Bill } from "../lib/types";
 import { useProfile } from "../state/session";
 import { useBills } from "../state/bills";
 import { BillList } from "../components/BillList";
-import { CategoryDonut } from "../components/Donut";
+import { CategoryBreakdown } from "../components/CategoryBreakdown";
 import { Loading } from "../components/bits";
 import { usePageTitle } from "../lib/usePageTitle";
 
@@ -33,7 +33,9 @@ function ListPanel({
   return (
     <section className="panel">
       <header className="panel-head">
-        <h2>{title}</h2>
+        <h2>
+          {title} {bills.length > 0 && <span className="count">{bills.length}</span>}
+        </h2>
         {bills.length > PREVIEW_COUNT && <Link to={`/bills?show=${filter}`}>See all {bills.length}</Link>}
       </header>
       {bills.length ? (
@@ -58,25 +60,37 @@ export function Overview() {
 
   return (
     <>
-      <section className="summary">
-        <p className="summary-greeting">Hi, {displayName.split(" ")[0]}</p>
-        <h1 className={`summary-net ${head.tone}`}>{head.text}</h1>
-        <dl className="summary-figures">
-          <div>
-            <dt>You owe</dt>
-            <dd className="owe">{formatCents(summary.youOwe)}</dd>
-          </div>
-          <div>
-            <dt>Owed to you</dt>
-            <dd className="owed">{formatCents(summary.owedToYou)}</dd>
-          </div>
-        </dl>
-        {bills.length === 0 && (
-          <Link className="button primary" to="/new">
-            Add your first bill
-          </Link>
-        )}
-      </section>
+      <div className="overview-top">
+        <section className="summary">
+          <p className="summary-greeting">Hi, {displayName.split(" ")[0]}</p>
+          <h1 className={`summary-net ${head.tone}`}>{head.text}</h1>
+          {summary.youOwe + summary.owedToYou > 0 && (
+            <div className="scale" aria-hidden="true">
+              <span className="scale-owe" style={{ flexGrow: summary.youOwe }} />
+              <span className="scale-owed" style={{ flexGrow: summary.owedToYou }} />
+            </div>
+          )}
+          <dl className="summary-figures">
+            <div>
+              <dt>You owe</dt>
+              <dd className="owe">{formatCents(summary.youOwe)}</dd>
+            </div>
+            <div>
+              <dt>Owed to you</dt>
+              <dd className="owed">{formatCents(summary.owedToYou)}</dd>
+            </div>
+          </dl>
+          {bills.length === 0 && (
+            <Link className="button primary" to="/new">
+              Add your first bill
+            </Link>
+          )}
+        </section>
+        <section className="breakdown-panel" aria-labelledby="breakdown-title">
+          <h2 id="breakdown-title">Your share by category</h2>
+          <CategoryBreakdown byCategory={summary.byCategory} totalCents={summary.shareTotal} />
+        </section>
+      </div>
 
       <div className="overview-grid">
         <ListPanel
@@ -93,12 +107,6 @@ export function Overview() {
           filter="waiting"
           empty="Bills you add stay here until everyone has paid."
         />
-        <section className="panel chart-panel">
-          <header className="panel-head">
-            <h2>Your share by category</h2>
-          </header>
-          <CategoryDonut byCategory={summary.byCategory} totalCents={summary.shareTotal} />
-        </section>
       </div>
     </>
   );

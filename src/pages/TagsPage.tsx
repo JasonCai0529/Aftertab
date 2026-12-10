@@ -5,7 +5,7 @@ import { tagGroups, tagHref, type TagGroup } from "../lib/tags";
 import { useProfile } from "../state/session";
 import { useBills } from "../state/bills";
 import { BillList } from "../components/BillList";
-import { CategoryDonut } from "../components/Donut";
+import { CategoryBreakdown } from "../components/CategoryBreakdown";
 import { Loading } from "../components/bits";
 import { usePageTitle } from "../lib/usePageTitle";
 
@@ -25,9 +25,6 @@ export function TagsPage() {
     <>
       <header className="page-head">
         <h1>Tags</h1>
-        <Link className="button primary" to="/new">
-          New bill
-        </Link>
       </header>
       <section className="panel">
         {groups.length ? (
@@ -137,7 +134,7 @@ export function TagPage() {
           <header className="panel-head">
             <h2>Your share by category</h2>
           </header>
-          <CategoryDonut byCategory={summary.byCategory} totalCents={summary.shareTotal} />
+          <CategoryBreakdown byCategory={summary.byCategory} totalCents={summary.shareTotal} />
         </section>
       </div>
     </>

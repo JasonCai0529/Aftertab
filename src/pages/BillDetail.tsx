@@ -6,11 +6,11 @@ import { useProfile } from "../state/session";
 import { useBills } from "../state/bills";
 import { useToast } from "../state/toasts";
 import { Receipt } from "../components/Receipt";
-import { CategoryDot, Loading } from "../components/bits";
+import { DateTile, Loading } from "../components/bits";
 import { useConfirm } from "../components/ConfirmDialog";
 import { usePageTitle } from "../lib/usePageTitle";
 import { formatCents } from "../lib/money";
-import { formatBillDate, hasPaid, nextToPay, shareOf } from "../lib/bills";
+import { hasPaid, nextToPay, shareOf } from "../lib/bills";
 import type { Bill } from "../lib/types";
 
 export function BillDetail() {
@@ -133,20 +133,15 @@ function NextBill({ bill, uid, remaining, emphasis }: { bill: Bill; uid: string;
   return (
     <nav className={`next-bill${emphasis ? " is-primary" : ""}`} aria-label="Next bill to pay">
       <Link to={`/bills/${encodeURIComponent(bill.id)}`} className="next-bill-link">
-        <span className="next-bill-label">
-          Next to pay{remaining > 1 ? ` · ${remaining} bills left` : ""}
-        </span>
-        <span className="next-bill-main">
-          <CategoryDot category={bill.category} />
-          <span className="next-bill-title">{bill.title}</span>
-          <strong className="next-bill-amount">{formatCents(shareOf(bill, uid))}</strong>
-          <span className="next-bill-arrow" aria-hidden="true">
-            →
+        <DateTile date={bill.date} category={bill.category} />
+        <span className="next-bill-text">
+          <span className="next-bill-label">
+            Next to pay{remaining > 1 && <span className="next-bill-left">, {remaining} bills left</span>}
           </span>
+          <span className="next-bill-title">{bill.title}</span>
+          <span className="next-bill-meta">Added by {bill.createdByName}</span>
         </span>
-        <span className="next-bill-meta">
-          {formatBillDate(bill.date)}, added by {bill.createdByName}
-        </span>
+        <strong className="next-bill-amount">{formatCents(shareOf(bill, uid))}</strong>
       </Link>
     </nav>
   );

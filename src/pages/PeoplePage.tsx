@@ -215,9 +215,6 @@ export function PeoplePage() {
     <>
       <header className="page-head">
         <h1>People</h1>
-        <Link className="button primary" to="/new">
-          New bill
-        </Link>
       </header>
 
       <div className="people-page">

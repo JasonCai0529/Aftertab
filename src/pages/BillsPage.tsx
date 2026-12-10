@@ -59,9 +59,6 @@ export function BillsPage() {
     <>
       <header className="page-head">
         <h1>Bills</h1>
-        <Link className="button primary" to="/new">
-          New bill
-        </Link>
       </header>
 
       <div className="bills-toolbar">
