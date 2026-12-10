@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import { formatCents } from "../lib/money";
-import { formatBillDate, outstandingCents, shareOf, statusFor } from "../lib/bills";
+import { outstandingCents, paidCount, shareOf, statusFor } from "../lib/bills";
 import { highlight, type BillMatch, type HitKind } from "../lib/search";
 import type { Bill } from "../lib/types";
-import { CategoryDot, SplitBar } from "./bits";
+import { DateTile, SplitBar } from "./bits";
 
 // What the row already shows doesn't need repeating under "Matched".
 const SHOWN_IN_ROW: HitKind[] = ["title", "tag", "date"];
@@ -33,13 +33,13 @@ export function BillRow({ bill, uid, match }: { bill: Bill; uid: string; match?:
   return (
     <li>
       <Link className="bill-row" to={`/bills/${encodeURIComponent(bill.id)}`}>
-        <CategoryDot category={bill.category} />
+        <DateTile date={bill.date} category={bill.category} />
         <span className="bill-row-text">
           <span className="bill-row-title">
             <Title title={bill.title} match={match} />
           </span>
           <span className="bill-row-meta">
-            {formatBillDate(bill.date)}, added by {addedBy}
+            <span>Added by {addedBy}</span>
             {bill.tags.map((tag) => (
               <span className={`tag small${match?.tags.includes(tag) ? " is-hit" : ""}`} key={tag}>
                 {tag}
@@ -52,7 +52,12 @@ export function BillRow({ bill, uid, match }: { bill: Bill; uid: string; match?:
           <strong>{formatCents(amount.cents)}</strong>
           <span>{amount.label}</span>
         </span>
-        <SplitBar bill={bill} />
+        <span className="bill-row-split">
+          <SplitBar bill={bill} />
+          <span className="bill-row-count" aria-hidden="true">
+            {paidCount(bill)}/{bill.participantIds.length} paid
+          </span>
+        </span>
       </Link>
     </li>
   );

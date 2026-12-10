@@ -1,5 +1,5 @@
 import { categoryById } from "../config";
-import { hasPaid, paidCount } from "../lib/bills";
+import { formatBillDate, hasPaid, paidCount } from "../lib/bills";
 import type { Bill } from "../lib/types";
 import type { CSSProperties } from "react";
 
@@ -20,6 +20,31 @@ export function SplitBar({ bill }: { bill: Pick<Bill, "participantIds" | "paid" 
           style={{ flexGrow: Math.max(bill.shares[id]?.amountCents ?? 0, 1) }}
         />
       ))}
+    </span>
+  );
+}
+
+/**
+ * A bill's date as a small ledger tile, tinted with its category. Screen readers get the
+ * full date and category instead.
+ */
+export function DateTile({ date, category }: { date: string; category: string }) {
+  const cat = categoryById(category);
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const month = new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short" });
+  const thisYear = y === new Date().getFullYear();
+  return (
+    <span className="date-tile" style={{ "--cat": `var(--cat-${cat.id})` } as CSSProperties}>
+      <span className="date-tile-month" aria-hidden="true">
+        {month}
+        {!thisYear && ` ’${String(y).slice(-2)}`}
+      </span>
+      <span className="date-tile-day" aria-hidden="true">
+        {d}
+      </span>
+      <span className="visually-hidden">
+        {formatBillDate(date)}, {cat.label}.
+      </span>
     </span>
   );
 }

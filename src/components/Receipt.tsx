@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { categoryById } from "../config";
 import { tagHref, tagsOf } from "../lib/tags";
@@ -40,6 +41,19 @@ export function Receipt({
   const addedBy = isCreator ? "you" : bill.createdByName;
   const n = bill.participantIds.length;
 
+  // Stamp a share as it's paid, but not the ones that were already paid when the receipt appeared.
+  // Once stamped, a share keeps its class so later renders don't cut the animation short.
+  const seen = useRef<Set<string> | null>(null);
+  const stamped = useRef(new Set<string>());
+  const paidNow = bill.participantIds.filter((id) => hasPaid(bill, id));
+  if (seen.current) {
+    for (const id of paidNow) if (!seen.current.has(id)) stamped.current.add(id);
+  }
+  for (const id of stamped.current) if (!paidNow.includes(id)) stamped.current.delete(id);
+  useEffect(() => {
+    seen.current = new Set(paidNow);
+  });
+
   return (
     <article className={`receipt${actions ? " has-actions" : ""}`}>
       <header className="receipt-head">
@@ -74,14 +88,16 @@ export function Receipt({
           const canMark = actions && !paid && allowed;
           const canUndo = actions && paid && allowed && id !== bill.createdBy;
           return (
-            <li className="receipt-line" key={id}>
+            <li className={`receipt-line${id === uid ? " is-you" : ""}`} key={id}>
               <span className="receipt-who">
-                {share?.name ?? "Unknown"}
+                <span className="receipt-name">{share?.name ?? "Unknown"}</span>
                 {id === uid && <span className="you"> (you)</span>}
               </span>
               <span className="receipt-dots" aria-hidden="true" />
               <span className="receipt-amt">{formatCents(share?.amountCents ?? 0)}</span>
-              <span className={`receipt-state ${paid ? "is-paid" : "is-unpaid"}`}>{paid ? "Paid" : "Unpaid"}</span>
+              <span className={`receipt-state ${paid ? "is-paid" : "is-unpaid"}${stamped.current.has(id) ? " is-new" : ""}`}>
+                {paid ? "Paid" : "Unpaid"}
+              </span>
               {canMark && (
                 <button
                   className={`button small${id === uid ? " primary" : ""}`}
