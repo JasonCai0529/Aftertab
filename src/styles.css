@@ -2931,3 +2931,94 @@ a.tag:hover {
 .field-row:has(.money-input.big) input[type="date"] {
   min-height: 3.5rem;
 }
+
+/* ---------- Tag cards ---------- */
+
+.tag-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 1.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tag-card {
+  display: grid;
+  gap: 0.35rem;
+  height: 100%;
+  padding: 1.5rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s;
+}
+
+.tag-card:hover {
+  text-decoration: none;
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lift);
+}
+
+.tag-card-name {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  font: 700 var(--step-1) / 1.15 var(--font-display);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.tag-card-meta {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.tape.tape-small {
+  height: 0.5rem;
+  margin: 1rem 0 0.75rem;
+  border-radius: 999px;
+}
+
+.tag-card-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.tag-card-figures strong {
+  margin-right: 0.2rem;
+  color: var(--ink);
+  font: 700 var(--step-1) var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.tag-card-new {
+  align-content: center;
+  border: 1.5px dashed var(--line);
+  background: transparent;
+  box-shadow: none;
+}
+
+.tag-card-new .tag-card-name {
+  margin-bottom: 0.25rem;
+  color: var(--brand);
+  font-size: var(--step-0);
+}
+
+.tag-card-new:hover {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 4%, transparent);
+  box-shadow: none;
+}

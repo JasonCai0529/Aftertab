@@ -1,4 +1,6 @@
+import type { CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
+import type { Bill } from "../lib/types";
 import { formatCents } from "../lib/money";
 import { formatBillDate, summarize } from "../lib/bills";
 import { tagGroups, tagHref, type TagGroup } from "../lib/tags";
@@ -11,6 +13,13 @@ import { usePageTitle } from "../lib/usePageTitle";
 
 function dateRange(g: Pick<TagGroup, "from" | "to">) {
   return g.from === g.to ? formatBillDate(g.from) : `${formatBillDate(g.from)} to ${formatBillDate(g.to)}`;
+}
+
+/** What everyone spent under a tag, by category, biggest first. */
+function spentByCategory(bills: Bill[]): [string, number][] {
+  const totals = new Map<string, number>();
+  for (const b of bills) totals.set(b.category, (totals.get(b.category) ?? 0) + b.totalCents);
+  return [...totals].sort((a, b) => b[1] - a[1]);
 }
 
 export function TagsPage() {
@@ -26,39 +35,56 @@ export function TagsPage() {
       <header className="page-head">
         <h1>Tags</h1>
       </header>
-      <section className="panel">
-        {groups.length ? (
-          <ul className="people-list tag-groups">
-            {groups.map((g) => {
-              const mine = summarize(g.bills, uid).shareTotal;
-              return (
-                <li key={g.key}>
-                  <Link className="person-row" to={tagHref(g.label)}>
+      {groups.length ? (
+        <ul className="tag-cards">
+          {groups.map((g) => {
+            const mine = summarize(g.bills, uid).shareTotal;
+            return (
+              <li key={g.key}>
+                <Link className="tag-card" to={tagHref(g.label)}>
+                  <span className="tag-card-name">
                     <span className="tag-mark" aria-hidden="true">
                       #
                     </span>
-                    <span className="person-row-text">
-                      <span className="person-row-name">{g.label}</span>
-                      <span className="person-row-meta">
-                        {g.bills.length} {g.bills.length === 1 ? "bill" : "bills"}, {dateRange(g)}
-                      </span>
+                    {g.label}
+                  </span>
+                  <span className="tag-card-meta">
+                    {g.bills.length} {g.bills.length === 1 ? "bill" : "bills"}, {dateRange(g)}
+                  </span>
+                  <span className="tape tape-small" aria-hidden="true">
+                    {spentByCategory(g.bills).map(([cat, cents]) => (
+                      <span
+                        key={cat}
+                        className="tape-seg"
+                        style={{ flexGrow: cents, "--cat": `var(--cat-${cat})` } as CSSProperties}
+                      />
+                    ))}
+                  </span>
+                  <span className="tag-card-figures">
+                    <span>
+                      <strong>{formatCents(g.totalCents)}</strong> spent
                     </span>
-                    <span className="tag-group-amount">
-                      <strong>{formatCents(g.totalCents)}</strong>
-                      <span>your share {formatCents(mine)}</span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
+                    <span>your share {formatCents(mine)}</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+          <li>
+            <Link className="tag-card tag-card-new" to="/new">
+              <span className="tag-card-name">Start a new group</span>
+              <span className="tag-card-meta">Add a bill and give it a tag, like the name of a trip.</span>
+            </Link>
+          </li>
+        </ul>
+      ) : (
+        <section className="panel">
           <p className="empty">
             Tags group bills together, like "Hawaii trip" or "Chicago day tour". Add one when you add or edit a bill,
             and it shows up here with everything spent under it.
           </p>
-        )}
-      </section>
+        </section>
+      )}
     </>
   );
 }
