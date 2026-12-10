@@ -130,7 +130,9 @@ export function NewBill() {
     <>
       <header className="page-head">
         <h1>New bill</h1>
-        <Link to="/">Cancel</Link>
+        <Link className="button small" to="/">
+          Cancel
+        </Link>
       </header>
       <div className="new-bill">
         <form id="bill-form" className="panel bill-form" noValidate onSubmit={submit}>
@@ -145,7 +147,7 @@ export function NewBill() {
           <div className="field-row">
             <label className="field">
               <span className="field-label">Total</span>
-              <span className="money-input">
+              <span className="money-input big">
                 <span aria-hidden="true">$</span>
                 <input
                   name="total"

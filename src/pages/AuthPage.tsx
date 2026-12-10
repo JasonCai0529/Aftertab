@@ -54,7 +54,7 @@ export function AuthPage() {
 
   return (
     <main className="auth-layout">
-      <section className="auth-intro">
+      <section className="auth-stage">
         <p className="brand">
           <BrandMark />
           <span>{APP_NAME}</span>
@@ -69,31 +69,33 @@ export function AuthPage() {
         </div>
       </section>
 
-      <section className="auth-card panel">
-        <div className="tabs" role="tablist" aria-label="Account">
-          {(["signin", "signup"] as const).map((t) => (
-            <button
-              key={t}
-              role="tab"
-              id={`tab-${t}`}
-              aria-selected={tab === t}
-              aria-controls={`${t}-form`}
-              tabIndex={tab === t ? 0 : -1}
-              onClick={() => setTab(t)}
-            >
-              {t === "signin" ? "Sign in" : "Create account"}
-            </button>
-          ))}
-        </div>
-        {tab === "signin" ? (
-          <SignInForm />
-        ) : (
-          <SignUpForm
-            onStart={() => setCreating(true)}
-            onDone={() => setCreating(false)}
-          />
-        )}
-      </section>
+      <div className="auth-side">
+        <section className="auth-card">
+          <div className="tabs" role="tablist" aria-label="Account">
+            {(["signin", "signup"] as const).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                id={`tab-${t}`}
+                aria-selected={tab === t}
+                aria-controls={`${t}-form`}
+                tabIndex={tab === t ? 0 : -1}
+                onClick={() => setTab(t)}
+              >
+                {t === "signin" ? "Sign in" : "Create account"}
+              </button>
+            ))}
+          </div>
+          {tab === "signin" ? (
+            <SignInForm />
+          ) : (
+            <SignUpForm
+              onStart={() => setCreating(true)}
+              onDone={() => setCreating(false)}
+            />
+          )}
+        </section>
+      </div>
     </main>
   );
 }

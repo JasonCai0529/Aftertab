@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { categoryById } from "../config";
 import { tagHref, tagsOf } from "../lib/tags";
@@ -81,14 +81,18 @@ export function Receipt({
         )}
       </header>
       <ul className="receipt-lines">
-        {bill.participantIds.map((id) => {
+        {bill.participantIds.map((id, i) => {
           const share = bill.shares[id];
           const paid = hasPaid(bill, id);
           const allowed = id === uid || isCreator;
           const canMark = actions && !paid && allowed;
           const canUndo = actions && paid && allowed && id !== bill.createdBy;
           return (
-            <li className={`receipt-line${id === uid ? " is-you" : ""}`} key={id}>
+            <li
+              className={`receipt-line${id === uid ? " is-you" : ""}`}
+              key={id}
+              style={{ "--i": i } as CSSProperties}
+            >
               <span className="receipt-who">
                 <span className="receipt-name">{share?.name ?? "Unknown"}</span>
                 {id === uid && <span className="you"> (you)</span>}

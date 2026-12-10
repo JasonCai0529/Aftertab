@@ -60,7 +60,7 @@ export function Overview() {
 
   return (
     <>
-      <div className="overview-top">
+      <div className="overview">
         <section className="summary">
           <p className="summary-greeting">Hi, {displayName.split(" ")[0]}</p>
           <h1 className={`summary-net ${head.tone}`}>{head.text}</h1>
@@ -86,27 +86,27 @@ export function Overview() {
             </Link>
           )}
         </section>
+
+        <div className="overview-grid">
+          <ListPanel
+            title="To pay"
+            bills={bills.filter((b) => statusFor(b, uid) === "topay")}
+            uid={uid}
+            filter="topay"
+            empty="Nothing to pay. When someone adds you to a bill, it shows up here."
+          />
+          <ListPanel
+            title="Waiting on others"
+            bills={bills.filter((b) => statusFor(b, uid) === "waiting")}
+            uid={uid}
+            filter="waiting"
+            empty="Bills you add stay here until everyone has paid."
+          />
+        </div>
         <section className="breakdown-panel" aria-labelledby="breakdown-title">
           <h2 id="breakdown-title">Your share by category</h2>
           <CategoryBreakdown byCategory={summary.byCategory} totalCents={summary.shareTotal} />
         </section>
-      </div>
-
-      <div className="overview-grid">
-        <ListPanel
-          title="To pay"
-          bills={bills.filter((b) => statusFor(b, uid) === "topay")}
-          uid={uid}
-          filter="topay"
-          empty="Nothing to pay. When someone adds you to a bill, it shows up here."
-        />
-        <ListPanel
-          title="Waiting on others"
-          bills={bills.filter((b) => statusFor(b, uid) === "waiting")}
-          uid={uid}
-          filter="waiting"
-          empty="Bills you add stay here until everyone has paid."
-        />
       </div>
     </>
   );
