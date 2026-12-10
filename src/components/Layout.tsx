@@ -109,7 +109,9 @@ export function Layout() {
       )}
 
       <main id="view" className="view" tabIndex={-1} ref={main}>
-        <Outlet />
+        <div className="page" key={location.pathname}>
+          <Outlet />
+        </div>
       </main>
     </>
   );

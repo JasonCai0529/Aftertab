@@ -1659,7 +1659,7 @@ a.brand:hover .brand-mark {
   text-decoration: none;
 }
 
-.view > .back-link {
+.page > .back-link {
   margin-bottom: 1.5rem;
 }
 
@@ -2786,6 +2786,16 @@ a.tag:hover {
     font-size: 0.9rem;
   }
 
+  /* Accept and Decline go under the name. */
+  .friend-item:has(.request-actions) {
+    flex-wrap: wrap;
+  }
+
+  .request-actions {
+    width: 100%;
+    padding: 0 0 0.85rem 3.6rem;
+  }
+
   .bills-toolbar {
     flex-direction: column;
     align-items: stretch;
@@ -2872,16 +2882,6 @@ a.tag:hover {
 
 /* Small phones. */
 @media (max-width: 380px) {
-  /* Accept and Decline go under the name. */
-  .friend-item:has(.request-actions) {
-    flex-wrap: wrap;
-  }
-
-  .request-actions {
-    width: 100%;
-    padding: 0 0 0.75rem 3.25rem;
-  }
-
   .date-tile {
     width: 2.5rem;
   }
@@ -3021,4 +3021,86 @@ a.tag:hover {
   border-color: var(--brand);
   background: color-mix(in srgb, var(--brand) 4%, transparent);
   box-shadow: none;
+}
+
+/* ---------- Motion that answers an action ---------- */
+
+/* A new page settles in when you navigate to it. */
+.page {
+  animation: page-in 0.4s var(--ease-out) backwards;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.dialog[open] {
+  animation: dialog-in 0.28s var(--ease-out);
+}
+
+.dialog[open]::backdrop {
+  animation: fade-in 0.28s ease-out;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.suggestions {
+  animation: drop-in 0.18s var(--ease-out);
+  transform-origin: top center;
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+/* ---------- Not found: a voided receipt ---------- */
+
+.void-receipt {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin: 3rem auto 0;
+  max-width: 24rem;
+}
+
+.void-receipt .button {
+  margin-top: 1.5rem;
+}
+
+.void-stamp {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.25rem;
+  padding: 0.15rem 0.6rem;
+  border: 2.5px solid var(--owe);
+  border-radius: 6px;
+  color: var(--owe);
+  font: 800 1.5rem/1.1 var(--font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: rotate(12deg);
+  mix-blend-mode: multiply;
+  opacity: 0.8;
+  animation: stamp 0.55s var(--ease-out) 0.25s both;
+}
+
+.panel.narrow {
+  margin: 3rem auto 0;
 }
