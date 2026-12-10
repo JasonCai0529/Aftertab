@@ -1134,6 +1134,12 @@ fieldset {
   padding: 0 1rem;
 }
 
+.sample-fit {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
 .sample .receipt {
   width: 100%;
   max-width: 22rem;
@@ -1231,8 +1237,8 @@ fieldset {
 
 /*
  * On a computer the whole page fits one window: the stage is exactly as tall as the window,
- * its headline and spacing scale with the window's height, and the sample receipt takes
- * whatever room is left, its top showing and the rest still "in the printer".
+ * its headline and spacing scale with the window's height, and the sample receipt shrinks
+ * (useFitScale sets --fit) until all of it fits in the room that's left.
  */
 @media (min-width: 961px) and (min-height: 560px) {
   .auth-layout {
@@ -1256,9 +1262,16 @@ fieldset {
 
   .sample {
     min-height: 0;
-    margin-top: clamp(1.5rem, 5vh, 3rem);
+    margin-top: clamp(1.25rem, 4vh, 2.5rem);
+    padding-bottom: clamp(1.25rem, 4vh, 2.5rem);
     align-items: flex-start;
     overflow: hidden;
+  }
+
+  .sample-fit {
+    flex-shrink: 0;
+    transform: scale(var(--fit, 1));
+    transform-origin: top center;
   }
 
   .sample .receipt {

@@ -14,6 +14,7 @@ import { useToast } from "../state/toasts";
 import { BrandMark } from "../components/bits";
 import { Receipt, type ReceiptBill } from "../components/Receipt";
 import { usePageTitle } from "../lib/usePageTitle";
+import { useFitScale } from "../lib/useFitScale";
 
 // Illustration only: what a bill looks like in the app.
 const SAMPLE: ReceiptBill = {
@@ -47,6 +48,7 @@ export function AuthPage() {
   const [tab, setTab] = useState<Tab>(location.hash === "#signup" ? "signup" : "signin");
   const [creating, setCreating] = useState(false);
   usePageTitle(tab === "signin" ? "Sign in" : "Create account");
+  const sample = useFitScale<HTMLDivElement, HTMLDivElement>();
 
   if (session.status === "signedIn" && !creating) {
     return <Navigate to={safeNext(params.get("next"))} replace />;
@@ -64,8 +66,10 @@ export function AuthPage() {
           Record a shared expense, split it evenly or by the amount each person had, and watch it fill in as people
           pay you back.
         </p>
-        <div className="sample" aria-hidden="true">
-          <Receipt bill={SAMPLE} uid="" />
+        <div className="sample" aria-hidden="true" ref={sample.box}>
+          <div className="sample-fit" ref={sample.content}>
+            <Receipt bill={SAMPLE} uid="" />
+          </div>
         </div>
       </section>
 
