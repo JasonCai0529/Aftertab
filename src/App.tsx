@@ -10,6 +10,8 @@ import { BillsPage } from "./pages/BillsPage";
 import { BillDetail } from "./pages/BillDetail";
 import { EditBill } from "./pages/EditBill";
 import { NewBill } from "./pages/NewBill";
+import { ImportPage } from "./pages/ImportPage";
+import { ApplePayPage } from "./pages/ApplePayPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
 import { Settings } from "./pages/Settings";
@@ -42,7 +44,12 @@ function SignedInApp() {
     </BillsProvider>
   );
 }
-// ...
+/** A fresh form for each visit, including going from one imported bill to the next. */
+function NewBillRoute() {
+  const location = useLocation();
+  return <NewBill key={location.key} />;
+}
+
 export function App() {
   return (
     <Routes>
@@ -52,7 +59,9 @@ export function App() {
         <Route path="bills" element={<BillsPage />} />
         <Route path="bills/:id" element={<BillDetail />} />
         <Route path="bills/:id/edit" element={<EditBill />} />
-        <Route path="new" element={<NewBill />} />
+        <Route path="new" element={<NewBillRoute />} />
+        <Route path="new/import" element={<ImportPage />} />
+        <Route path="new/apple-pay" element={<ApplePayPage />} />
         <Route path="people" element={<PeoplePage />} />
         <Route path="people/:uid" element={<PersonPage />} />
         <Route path="tags" element={<TagsPage />} />

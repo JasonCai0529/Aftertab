@@ -23,7 +23,8 @@ export default defineConfig({
   // A production build pointed at the emulators: closer to what people get than the dev server.
   webServer: {
     command: `npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --port ${PORT} --strictPort --host 127.0.0.1`,
-    env: { VITE_USE_EMULATORS: "true" },
+    // No API key: the tests stand in for Claude, and must never call it for real.
+    env: { VITE_USE_EMULATORS: "true", ANTHROPIC_API_KEY: "" },
     timeout: 120_000,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: false,

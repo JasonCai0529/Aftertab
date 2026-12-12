@@ -10,9 +10,13 @@ export interface Details {
   category: CategoryId;
 }
 
-export function TitleField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** `filled`: the value came from a receipt, a link or an import, so it's highlighted to check. */
+type Filled = { filled?: boolean };
+const fieldClass = (filled?: boolean) => `field${filled ? " is-filled" : ""}`;
+
+export function TitleField({ value, onChange, filled }: { value: string; onChange: (v: string) => void } & Filled) {
   return (
-    <label className="field">
+    <label className={fieldClass(filled)}>
       <span className="field-label">What was it for?</span>
       <input
         name="title"
@@ -26,18 +30,27 @@ export function TitleField({ value, onChange }: { value: string; onChange: (v: s
   );
 }
 
-export function DateField({ value, max, onChange }: { value: string; max: string; onChange: (v: string) => void }) {
+export function DateField({
+  value,
+  max,
+  onChange,
+  filled,
+}: { value: string; max: string; onChange: (v: string) => void } & Filled) {
   return (
-    <label className="field">
+    <label className={fieldClass(filled)}>
       <span className="field-label">Date</span>
       <input type="date" name="date" value={value} max={max} required onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }
 
-export function CategoryField({ value, onChange }: { value: CategoryId; onChange: (v: CategoryId) => void }) {
+export function CategoryField({
+  value,
+  onChange,
+  filled,
+}: { value: CategoryId; onChange: (v: CategoryId) => void } & Filled) {
   return (
-    <fieldset className="field">
+    <fieldset className={fieldClass(filled)}>
       <legend className="field-label">Category</legend>
       <div className="chips">
         {CATEGORIES.map((c) => (

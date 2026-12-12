@@ -66,23 +66,28 @@ export function BrandMark() {
   );
 }
 
-export function Avatar({ name, size = "small" }: { name: string; size?: "small" | "large" }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
-  // A stable hue per name, so the same person always gets the same color.
+export function initialsOf(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join("") || "?"
+  );
+}
+
+/** A stable hue per name, so the same person always gets the same color. */
+export function hueOf(name: string): CSSProperties {
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return { "--hue": Math.abs(hash) % 360 } as CSSProperties;
+}
+
+export function Avatar({ name, size = "small" }: { name: string; size?: "small" | "large" }) {
   return (
-    <span
-      className={`avatar avatar-${size}`}
-      style={{ "--hue": Math.abs(hash) % 360 } as CSSProperties}
-      aria-hidden="true"
-    >
-      {initials || "?"}
+    <span className={`avatar avatar-${size}`} style={hueOf(name)} aria-hidden="true">
+      {initialsOf(name)}
     </span>
   );
 }
