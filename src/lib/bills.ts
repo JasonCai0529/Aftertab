@@ -118,7 +118,7 @@ export function formatBillDate(iso: string, now = new Date()): string {
   });
 }
 
-export type SplitMode = "equal" | "custom";
+export type SplitMode = "equal" | "custom" | "items";
 
 export interface SplitShare extends Person {
   amountCents: number | null;
@@ -136,17 +136,20 @@ export interface SplitResult {
  * @param totalText   what the user typed as the total
  * @param people      creator first
  * @param customText  uid -> typed amount (custom mode)
+ * @param itemCents   uid -> share worked out from a receipt's items (items mode)
  */
 export function buildSplit({
   totalText,
   people,
   mode,
   customText = {},
+  itemCents = {},
 }: {
   totalText: string;
   people: Person[];
   mode: SplitMode;
   customText?: Record<string, string>;
+  itemCents?: Record<string, number>;
 }): SplitResult {
   const totalCents = parseCents(totalText);
   const validTotal = totalCents !== null && totalCents > 0 && totalCents <= MAX_TOTAL_CENTS;
@@ -154,6 +157,8 @@ export function buildSplit({
   let amounts: (number | null)[];
   if (mode === "custom") {
     amounts = people.map((p) => parseCents(customText[p.uid] ?? ""));
+  } else if (mode === "items") {
+    amounts = validTotal ? people.map((p) => itemCents[p.uid] ?? null) : people.map(() => null);
   } else {
     amounts = validTotal ? splitEvenly(totalCents, people.length) : people.map(() => null);
   }
@@ -173,7 +178,7 @@ export function buildSplit({
     return fail(`A bill can have up to ${MAX_PARTICIPANTS} people.`);
   }
 
-  if (mode === "custom") {
+  if (mode !== "equal") {
     if (amounts.some((a) => a === null)) {
       return fail("Enter an amount for everyone, like 12.50.");
     }
@@ -190,7 +195,9 @@ export function buildSplit({
   const note =
     mode === "custom"
       ? "Shares add up to the total"
-      : low === high
+      : mode === "items"
+        ? "Everyone pays for what they had, plus their part of tax and tip"
+        : low === high
         ? `${formatCents(low)} each`
         : `${formatCents(low)} to ${formatCents(high)} each`;
   return { totalCents, shares, problem: null, note };
