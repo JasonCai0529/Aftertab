@@ -117,6 +117,26 @@ service cloud.firestore {
       return name is string && name.size() >= 1 && name.size() <= 40;
     }
 
+    // Receipt scans: how many each person has used today. Written by /api/scan with the
+    // person's own sign-in, so these rules are the limit: one more at a time, today only,
+    // never past 30 (DAILY_SCANS in api/scan.ts). Nobody else can see or change it.
+    //   scanUsage/{uid}  { day: today at 00:00 UTC, count }
+    match /scanUsage/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && validScanUsage(request.resource.data, 1);
+      allow update: if signedIn() && request.auth.uid == uid
+        && validScanUsage(request.resource.data,
+            resource.data.day == request.time.date() ? resource.data.count + 1 : 1);
+      allow delete: if false;
+    }
+
+    function validScanUsage(data, count) {
+      return data.keys().hasOnly(['day', 'count'])
+        && data.day == request.time.date()
+        && data.count == count
+        && count <= 30;
+    }
+
     match /bills/{billId} {
       allow read: if signedIn() && request.auth.uid in resource.data.participantIds;
 
